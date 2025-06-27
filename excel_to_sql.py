@@ -1,12 +1,13 @@
+# excel_to_temp_excel.py (Excel'e yazmak için geçici klasör versiyonu)
 import os
 import openpyxl
+import tempfile
 
+# Geçici klasör tanımı
+TEMP_DIR = tempfile.gettempdir()
+faces_dir = os.path.join(TEMP_DIR, "faces_temp")
+excel_path = os.path.join(TEMP_DIR, "employees_temp.xlsx")
 
-# Ana klasör (kişiye özel klasörler burada)
-faces_dir = r"C:\Users\OUZ~1\Desktop\project3\faces"
-excel_path = r"C:\Users\OUZ~1\Desktop\project3\employees.xlsx"
-
-# 1. Excel dosyasını oluştur
 wb = openpyxl.Workbook()
 sheet = wb.active
 sheet.append(["name", "photo_path"])

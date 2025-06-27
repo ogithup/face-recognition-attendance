@@ -4,13 +4,24 @@ import os
 from PIL import Image
 import mysql.connector
 import json
+import tempfile
+import shutil
 
-# Haarcascade yükle
-haar_path = r"C:\Users\OUZ~1\Desktop\project3\haarcascade_frontalface_default.xml"
-face_cascade = cv2.CascadeClassifier(haar_path)
+# Proje dizini
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+HAAR_PATH = os.path.join(BASE_DIR, "haarcascade_frontalface_default.xml")
+LABELS_MAP_PATH = os.path.join(BASE_DIR, "labels_map.txt")
 
+# Geçici klasöre güvenli trainer yolu
+TRAINER_PATH = os.path.join(tempfile.gettempdir(), "trainer_safe.yml")
+
+# Haarcascade yükle (yine geçici yoldan güvenli)
+HAAR_TEMP_PATH = os.path.join(tempfile.gettempdir(), "haarcascade_safe.xml")
+shutil.copyfile(HAAR_PATH, HAAR_TEMP_PATH)
+
+face_cascade = cv2.CascadeClassifier(HAAR_TEMP_PATH)
 if face_cascade.empty():
-    print(f"❌ Haarcascade yüklenemedi! Yol: {haar_path}")
+    print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_TEMP_PATH}")
     exit()
 
 # Veritabanı bağlantısı
@@ -19,7 +30,7 @@ try:
         host="localhost",
         user="root_user",
         password="Root1234!",
-        database="face_web_db"  # Veritabanı adını güncelledim
+        database="face_web_db"
     )
     cursor = conn.cursor()
     cursor.execute("SELECT id, photo_path FROM employees")
@@ -28,14 +39,11 @@ except Exception as e:
     print(f"❌ Veritabanı bağlantı hatası: {e}")
     exit()
 
-# Eğitim verilerini hazırlama
 faces, ids = [], []
-
-# Encoding'leri temizle
 cursor.execute("DELETE FROM faces")
 
 for emp_id, photo_path in records:
-    path = photo_path.strip()
+    path = (photo_path or "").strip()
     if not os.path.exists(path):
         print(f"📂 Dosya bulunamadı: {path}")
         continue
@@ -43,10 +51,10 @@ for emp_id, photo_path in records:
     try:
         img = Image.open(path).convert("L")
         img_np = np.array(img, "uint8")
-        detected_faces = face_cascade.detectMultiScale(img_np, scaleFactor=1.1, minNeighbors=5)
+        detected_faces = face_cascade.detectMultiScale(img_np, 1.1, 5)
 
-        if not detected_faces.any():
-            print(f"⛔️ Yüz bulunamadı: {path}")
+        if len(detected_faces) == 0:
+            print(f"⛔ Yüz bulunamadı: {path}")
             continue
 
         for (x, y, w, h) in detected_faces:
@@ -55,32 +63,28 @@ for emp_id, photo_path in records:
             ids.append(emp_id)
             print(f"✅ Yüz işlendi: {path}")
 
-            encoding_json = json.dumps(face.flatten().tolist())
-            cursor.execute(
-                "INSERT INTO faces (employee_id, encoding) VALUES (%s, %s)",
-                (emp_id, encoding_json)
-            )
+            encoding = json.dumps(face.flatten().tolist())
+            cursor.execute("INSERT INTO faces (employee_id, encoding) VALUES (%s, %s)", (emp_id, encoding))
 
     except Exception as e:
         print(f"❌ İşleme hatası ({path}): {e}")
 
-# Eğitim işlemi
 if not faces:
-    print("⚠️ Hiç geçerli yüz bulunamadı. Eğitim yapılamadı.")
+    print("⚠️ Eğitim yapılacak yüz bulunamadı.")
     conn.commit()
     conn.close()
     exit()
 
 recognizer = cv2.face.LBPHFaceRecognizer_create()
 recognizer.train(faces, np.array(ids))
-recognizer.save(r"C:\Users\OUZ~1\Desktop\project3\trainer.yml")
+
+# trainer.yml geçici yola güvenle kaydedilir
+recognizer.save(TRAINER_PATH)
+print(f"✅ trainer.yml kaydedildi: {TRAINER_PATH}")
 
 conn.commit()
 conn.close()
 
-# Log dosyası
-with open(r"C:\Users\OUZ~1\Desktop\project3\labels_map.txt", "w", encoding="utf-8") as f:
+with open(LABELS_MAP_PATH, "w", encoding="utf-8") as f:
     for emp_id, photo_path in records:
         f.write(f"{emp_id},{photo_path}\n")
-
-print("\n✅ Eğitim tamamlandı ve encoding'ler veritabanına kaydedildi.")

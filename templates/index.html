@@ -56,8 +56,8 @@
         </form>
         <table>
             <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
-            {% for emp in employees %}
-            <tr><td>{{ loop.index }}</td><td>{{ emp[1] }}</td><td>{{ emp[0] }}</td><td>{{ emp[2] }}</td></tr>
+            {% for att in attendances %}
+            <tr><td>{{ loop.index }}</td><td>{{ att[1] }}</td><td>{{ att[0] }}</td><td>{{ att[2] }}</td></tr>
             {% endfor %}
         </table>
     </div>

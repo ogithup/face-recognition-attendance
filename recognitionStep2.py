@@ -3,25 +3,42 @@ import numpy as np
 import mysql.connector
 from datetime import datetime
 import os
+import shutil
+import tempfile
 
-# Model ve Haarcascade yükleme
-model_path = r"C:\Users\OUZ~1\Desktop\project3\trainer.yml"
-haar_path = r"C:\Users\OUZ~1\Desktop\project3\haarcascade_frontalface_default.xml"
+# Geçici dosya yolları (Option 1)
+MODEL_PATH = os.path.join(tempfile.gettempdir(), "trainer_safe.yml")
+HAAR_ORIGINAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haarcascade_frontalface_default.xml")
+HAAR_PATH = os.path.join(tempfile.gettempdir(), "haarcascade_safe.xml")
 
-if not os.path.exists(model_path):
-    print("❌ Model dosyası bulunamadı. Önce eğitimi tamamlayın.")
+# Geçici klasöre trainer.yml yazıldı mı kontrol et
+if not os.path.exists(MODEL_PATH):
+    print(f"❌ trainer.yml bulunamadı!\nBeklenen geçici yol: {MODEL_PATH}\nLütfen önce train.py dosyasını çalıştırarak modeli eğitin.")
     exit()
 
-face_cascade = cv2.CascadeClassifier(haar_path)
-recognizer = cv2.face.LBPHFaceRecognizer_create()
-recognizer.read(model_path)
+# Haarcascade kopyalanmazsa Türkçe karakter sorunu çıkar
+if not os.path.exists(HAAR_ORIGINAL_PATH):
+    print(f"❌ Haarcascade XML bulunamadı!\nBeklenen yol: {HAAR_ORIGINAL_PATH}")
+    exit()
 
-# Veritabanından çalışanları al
+shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_PATH)
+
+# Model ve Haarcascade yükle
+face_cascade = cv2.CascadeClassifier(HAAR_PATH)
+if face_cascade.empty():
+    print(f"❌ Haarcascade yüklenemedi! Geçici yol: {HAAR_PATH}")
+    exit()
+
+recognizer = cv2.face.LBPHFaceRecognizer_create()
+recognizer.read(MODEL_PATH)
+print(f"✅ Model yüklendi: {MODEL_PATH}")
+
+# Veritabanı bağlantısı
 conn = mysql.connector.connect(
     host="localhost",
     user="root_user",
     password="Root1234!",
-    database="face_web_db"  # Veritabanı adını güncelledim
+    database="face_web_db"
 )
 cursor = conn.cursor()
 cursor.execute("SELECT id, name FROM employees")
@@ -61,10 +78,12 @@ while True:
                     host="localhost",
                     user="root_user",
                     password="Root1234!",
-                    database="face_web_db"  # Veritabanı adını güncelledim
+                    database="face_web_db"
                 )
                 cursor = conn.cursor()
-                cursor.execute("SELECT * FROM attendance WHERE employee_id=%s AND DATE(timestamp)=CURDATE()", (label,))
+                cursor.execute(
+                    "SELECT * FROM attendance WHERE employee_id=%s AND DATE(timestamp)=CURDATE()", (label,)
+                )
                 if cursor.fetchone() is None:
                     cursor.execute("INSERT INTO attendance (employee_id) VALUES (%s)", (label,))
                     conn.commit()

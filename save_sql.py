@@ -1,10 +1,13 @@
+# save_sql_from_temp.py (Temp'teki Excel'i SQL'e kaydeden script)
 import mysql.connector
 import openpyxl
+import os
+import tempfile
 
-# Excel dosyasının yolu
-excel_path = r"C:\Users\OUZ~1\Desktop\project3\employees.xlsx"
+# Temp Excel dosyası
+excel_path = os.path.join(tempfile.gettempdir(), "employees_temp.xlsx")
 
-# 2. Oluşturulan Excel'den veriyi SQL'e aktar
+# Excel verilerini oku
 wb = openpyxl.load_workbook(excel_path)
 sheet = wb.active
 
@@ -13,7 +16,7 @@ conn = mysql.connector.connect(
     host="localhost",
     user="root_user",
     password="Root1234!",
-    database="face_web_db"  # Veritabanı adını güncelledim
+    database="face_web_db"
 )
 cursor = conn.cursor()
 
