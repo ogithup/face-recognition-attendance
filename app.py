@@ -5,6 +5,8 @@ import openpyxl
 import mysql.connector
 from datetime import datetime
 
+# Flask uygulaması ve gerekli kütüphaneler
+
 app = Flask(__name__)
 
 BASE_DIR = r"C:\Users\OUZ~1\Desktop\project3"
