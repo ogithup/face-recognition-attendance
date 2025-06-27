@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Face Recognition Panel</title>
+    <style>
+        body {
+            font-family: Arial;
+            display: flex;
+            justify-content: space-around;
+            background: #f2f2f2;
+            padding: 30px;
+        }
+        .panel {
+            background: #e6e6e6;
+            padding: 20px;
+            border-radius: 10px;
+            width: 45%;
+        }
+        h2 {
+            background: #004d66;
+            color: white;
+            padding: 10px;
+            border-radius: 8px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+        th, td {
+            padding: 8px;
+            text-align: center;
+            border: 1px solid #ccc;
+        }
+        input, button {
+            padding: 10px;
+            margin: 10px 0;
+            width: 100%;
+        }
+        button {
+            background: #333;
+            color: white;
+            border: none;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="panel">
+        <h2>Today's Attendance</h2>
+        <form action="/start_recognition" method="post">
+            <button type="submit">Take Attendance ✅</button>
+        </form>
+        <table>
+            <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
+            {% for emp in employees %}
+            <tr><td>{{ loop.index }}</td><td>{{ emp[1] }}</td><td>{{ emp[0] }}</td><td>{{ emp[2] }}</td></tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="panel">
+        <h2>Add New User 👤</h2>
+        <form action="/add_person" method="post">
+            <input type="text" name="name" placeholder="Enter New User Name*" required>
+            <button type="submit">Add New User</button>
+        </form>
+
+        <form action="/save_to_sql" method="post">
+            <button type="submit">Sisteme Kaydet ve Eğit 📚</button>
+        </form>
+
+        <p><i>Total Users in Database: {{ employees|length }}</i></p>
+    </div>
+</body>
+</html>
