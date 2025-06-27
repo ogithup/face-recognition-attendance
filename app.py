@@ -19,6 +19,8 @@ DB_CONFIG = {
     "database": "face_web_db"
 }
 
+
+
 @app.route('/')
 def index():
     employees = []
