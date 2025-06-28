@@ -57,7 +57,12 @@
         <table>
             <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
             {% for att in attendances %}
-            <tr><td>{{ loop.index }}</td><td>{{ att[1] }}</td><td>{{ att[0] }}</td><td>{{ att[2] }}</td></tr>
+            <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ att[1] }}</td>  <!-- Name -->
+                <td>{{ att[0] }}</td>  <!-- Attendance ID -->
+                <td>{{ att[3] }}</td>  <!-- Timestamp -->
+            </tr>
             {% endfor %}
         </table>
     </div>

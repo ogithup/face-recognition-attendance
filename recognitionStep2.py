@@ -38,7 +38,7 @@ conn = mysql.connector.connect(
     host="localhost",
     user="root_user",
     password="Root1234!",
-    database="face_web_db"
+    database="github_web_db"
 )
 cursor = conn.cursor()
 cursor.execute("SELECT id, name FROM employees")
@@ -78,7 +78,7 @@ while True:
                     host="localhost",
                     user="root_user",
                     password="Root1234!",
-                    database="face_web_db"
+                    database="github_web_db"
                 )
                 cursor = conn.cursor()
                 cursor.execute(

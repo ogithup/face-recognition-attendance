@@ -5,6 +5,7 @@ import os
 import tempfile
 
 # Temp Excel dosyası
+
 excel_path = os.path.join(tempfile.gettempdir(), "employees_temp.xlsx")
 
 # Excel verilerini oku
@@ -16,7 +17,7 @@ conn = mysql.connector.connect(
     host="localhost",
     user="root_user",
     password="Root1234!",
-    database="face_web_db"
+    database="github_web_db"
 )
 cursor = conn.cursor()
 

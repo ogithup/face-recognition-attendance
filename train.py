@@ -30,7 +30,7 @@ try:
         host="localhost",
         user="root_user",
         password="Root1234!",
-        database="face_web_db"
+        database="github_web_db"  # Veritabanı adını buraya ekleyin
     )
     cursor = conn.cursor()
     cursor.execute("SELECT id, photo_path FROM employees")
