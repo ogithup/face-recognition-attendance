@@ -1,6 +1,6 @@
 -- Veritabanını oluştur
-CREATE DATABASE IF NOT EXISTS face_web_db;
-USE face_web_db;
+CREATE DATABASE IF NOT EXISTS github_web_db;
+USE github_web_db;
 
 -- 2. employees tablosu
 CREATE TABLE IF NOT EXISTS employees (
