@@ -4,46 +4,43 @@ import mysql.connector
 from datetime import datetime
 import os
 import shutil
-import tempfile
+from common_paths import HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH, TRAINER_PATH
 
-# Geçici dosya yolları (Option 1)
-MODEL_PATH = os.path.join(tempfile.gettempdir(), "trainer_safe.yml")
-HAAR_ORIGINAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haarcascade_frontalface_default.xml")
-HAAR_PATH = os.path.join(tempfile.gettempdir(), "haarcascade_safe.xml")
-
-# Geçici klasöre trainer.yml yazıldı mı kontrol et
-if not os.path.exists(MODEL_PATH):
-    print(f"❌ trainer.yml bulunamadı!\nBeklenen geçici yol: {MODEL_PATH}\nLütfen önce train.py dosyasını çalıştırarak modeli eğitin.")
+# Model dosyası kontrolü
+if not os.path.exists(TRAINER_PATH):
+    print(f"❌ Model dosyası bulunamadı: {TRAINER_PATH}")
+    print("📌 Lütfen önce train.py dosyasını çalıştırarak modeli eğitin.")
     exit()
 
-# Haarcascade kopyalanmazsa Türkçe karakter sorunu çıkar
-if not os.path.exists(HAAR_ORIGINAL_PATH):
-    print(f"❌ Haarcascade XML bulunamadı!\nBeklenen yol: {HAAR_ORIGINAL_PATH}")
-    exit()
+# Haarcascade geçici dizine kopyalanmazsa sorun çıkar
+if not os.path.exists(HAAR_SAFE_PATH):
+    shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
-shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_PATH)
-
-# Model ve Haarcascade yükle
-face_cascade = cv2.CascadeClassifier(HAAR_PATH)
+# Haarcascade ve modeli yükle
+face_cascade = cv2.CascadeClassifier(HAAR_SAFE_PATH)
 if face_cascade.empty():
-    print(f"❌ Haarcascade yüklenemedi! Geçici yol: {HAAR_PATH}")
+    print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_SAFE_PATH}")
     exit()
 
 recognizer = cv2.face.LBPHFaceRecognizer_create()
-recognizer.read(MODEL_PATH)
-print(f"✅ Model yüklendi: {MODEL_PATH}")
+recognizer.read(TRAINER_PATH)
+print(f"✅ Model yüklendi: {TRAINER_PATH}")
 
 # Veritabanı bağlantısı
-conn = mysql.connector.connect(
-    host="localhost",
-    user="root_user",
-    password="Root1234!",
-    database="github_web_db"
-)
-cursor = conn.cursor()
-cursor.execute("SELECT id, name FROM employees")
-people = dict(cursor.fetchall())
-conn.close()
+try:
+    conn = mysql.connector.connect(
+        host="localhost",
+        user="root_user",
+        password="Root1234!",
+        database="github_web_db"
+    )
+    cursor = conn.cursor()
+    cursor.execute("SELECT id, name FROM employees")
+    people = dict(cursor.fetchall())
+    conn.close()
+except Exception as e:
+    print(f"❌ Veritabanı hatası: {e}")
+    exit()
 
 # Kamera başlat
 cap = cv2.VideoCapture(0)
@@ -51,8 +48,8 @@ if not cap.isOpened():
     print("❌ Kamera açılamadı!")
     exit()
 
-kayitli_ids = set()
 print("🔍 Yüz tanıma başlatıldı. ESC ile çık.")
+kayitli_ids = set()
 
 while True:
     ret, frame = cap.read()
@@ -63,9 +60,7 @@ while True:
     faces = face_cascade.detectMultiScale(gray, 1.3, 5)
 
     for (x, y, w, h) in faces:
-        face = gray[y:y+h, x:x+w]
-        face = cv2.resize(face, (200, 200))
-
+        face = cv2.resize(gray[y:y+h, x:x+w], (200, 200))
         label, confidence = recognizer.predict(face)
         name = people.get(label, "Bilinmeyen")
 
@@ -74,22 +69,25 @@ while True:
             text = f"{name} ({confidence:.0f})"
 
             if label not in kayitli_ids:
-                conn = mysql.connector.connect(
-                    host="localhost",
-                    user="root_user",
-                    password="Root1234!",
-                    database="github_web_db"
-                )
-                cursor = conn.cursor()
-                cursor.execute(
-                    "SELECT * FROM attendance WHERE employee_id=%s AND DATE(timestamp)=CURDATE()", (label,)
-                )
-                if cursor.fetchone() is None:
-                    cursor.execute("INSERT INTO attendance (employee_id) VALUES (%s)", (label,))
-                    conn.commit()
-                    print(f"✅ Giriş kaydedildi: {name}")
-                conn.close()
-                kayitli_ids.add(label)
+                try:
+                    conn = mysql.connector.connect(
+                        host="localhost",
+                        user="root_user",
+                        password="Root1234!",
+                        database="github_web_db"
+                    )
+                    cursor = conn.cursor()
+                    cursor.execute(
+                        "SELECT * FROM attendance WHERE employee_id=%s AND DATE(timestamp)=CURDATE()", (label,)
+                    )
+                    if cursor.fetchone() is None:
+                        cursor.execute("INSERT INTO attendance (employee_id) VALUES (%s)", (label,))
+                        conn.commit()
+                        print(f"✅ Giriş kaydedildi: {name}")
+                    conn.close()
+                    kayitli_ids.add(label)
+                except Exception as e:
+                    print(f"❌ Kayıt hatası: {e}")
         else:
             text = "Bilinmeyen"
             color = (0, 0, 255)

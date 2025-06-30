@@ -4,24 +4,18 @@ import os
 from PIL import Image
 import mysql.connector
 import json
-import tempfile
 import shutil
+from common_paths import HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH, TRAINER_PATH, LABELS_MAP_PATH
 
-# Proje dizini
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-HAAR_PATH = os.path.join(BASE_DIR, "haarcascade_frontalface_default.xml")
-LABELS_MAP_PATH = os.path.join(BASE_DIR, "labels_map.txt")
+# Haarcascade geçici dizine güvenli şekilde kopyalanır
+if not os.path.exists(HAAR_SAFE_PATH):
+    shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
-# Geçici klasöre güvenli trainer yolu
-TRAINER_PATH = os.path.join(tempfile.gettempdir(), "trainer_safe.yml")
 
-# Haarcascade yükle (yine geçici yoldan güvenli)
-HAAR_TEMP_PATH = os.path.join(tempfile.gettempdir(), "haarcascade_safe.xml")
-shutil.copyfile(HAAR_PATH, HAAR_TEMP_PATH)
-
-face_cascade = cv2.CascadeClassifier(HAAR_TEMP_PATH)
+# Haarcascade yükle
+face_cascade = cv2.CascadeClassifier(HAAR_SAFE_PATH)
 if face_cascade.empty():
-    print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_TEMP_PATH}")
+    print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_SAFE_PATH}")
     exit()
 
 # Veritabanı bağlantısı
@@ -30,7 +24,7 @@ try:
         host="localhost",
         user="root_user",
         password="Root1234!",
-        database="github_web_db"  # Veritabanı adını buraya ekleyin
+        database="github_web_db"
     )
     cursor = conn.cursor()
     cursor.execute("SELECT id, photo_path FROM employees")
@@ -42,6 +36,7 @@ except Exception as e:
 faces, ids = [], []
 cursor.execute("DELETE FROM faces")
 
+# Verileri işleyip yüzleri ayıkla
 for emp_id, photo_path in records:
     path = (photo_path or "").strip()
     if not os.path.exists(path):
@@ -75,16 +70,18 @@ if not faces:
     conn.close()
     exit()
 
+# Modeli eğit
 recognizer = cv2.face.LBPHFaceRecognizer_create()
 recognizer.train(faces, np.array(ids))
 
-# trainer.yml geçici yola güvenle kaydedilir
+# Model dosyasını güvenli şekilde kaydet
 recognizer.save(TRAINER_PATH)
-print(f"✅ trainer.yml kaydedildi: {TRAINER_PATH}")
+print(f"✅ Model kaydedildi: {TRAINER_PATH}")
 
 conn.commit()
 conn.close()
 
+# ID ve yol eşlemesi etiketi dosyasına yazılır
 with open(LABELS_MAP_PATH, "w", encoding="utf-8") as f:
     for emp_id, photo_path in records:
         f.write(f"{emp_id},{photo_path}\n")

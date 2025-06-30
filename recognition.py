@@ -2,22 +2,15 @@ import cv2
 import os
 import time
 import sys
-import tempfile
 import shutil
+from common_paths import FACES_DIR, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
 
-# Geçici dizinleri kullan
-
-TEMP_DIR = tempfile.gettempdir()
-FACES_DIR = os.path.join(TEMP_DIR, "faces_temp")
-HAAR_ORIGINAL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haarcascade_frontalface_default.xml")
-HAAR_TEMP_PATH = os.path.join(TEMP_DIR, "haarcascade_safe.xml")
-
-# Haarcascade'ı geçici dizine kopyala
+# Haarcascade'ı kalıcı dizine kopyala
 if not os.path.exists(HAAR_ORIGINAL_PATH):
     print(f"❌ Haarcascade XML bulunamadı!\nBeklenen yol: {HAAR_ORIGINAL_PATH}")
     sys.exit()
 
-shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_TEMP_PATH)
+shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
 def capture_faces(person_name, save_dir=FACES_DIR, count=50):
     cam = cv2.VideoCapture(0)
@@ -25,14 +18,14 @@ def capture_faces(person_name, save_dir=FACES_DIR, count=50):
         print("❌ Kamera açılamadı!")
         return
 
-    face_cascade = cv2.CascadeClassifier(HAAR_TEMP_PATH)
+    face_cascade = cv2.CascadeClassifier(HAAR_SAFE_PATH)
     if face_cascade.empty():
-        print(f"❌ Haarcascade yüklenemedi! Geçici yol: {HAAR_TEMP_PATH}")
+        print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_SAFE_PATH}")
         return
 
     person_folder = os.path.join(save_dir, person_name)
     os.makedirs(person_folder, exist_ok=True)
-    print(f"📁 Yüzler geçici olarak buraya kaydedilecek: {person_folder}")
+    print(f"📁 Yüzler buraya kaydedilecek: {person_folder}")
 
     i = 0
     print(f"📷 {person_name} için yüz verisi toplanıyor... ESC ile çıkabilirsin.")

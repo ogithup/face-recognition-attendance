@@ -15,119 +15,128 @@ A complete facial recognition-based attendance system using Python, OpenCV, MySQ
   - Confirmation dialog before deleting a user
 - ✅ Cleaner UI with hover, transition, and responsive styling
 - ✅ Only real users (not total images) are shown as **user count**
+- ✅ Switched from **Temp folder** to a **persistent directory**:  
+  `C:\Users\<username>\AppData\Local\FaceRecognitionApp`
 
 ---
 
-## 📌 Temp Folder Usage
+## 📌 File Storage (No Temp Usage)
 
-All face images and temporary files are stored in your system's **Temp directory**:
+All face images and related data are now stored in a persistent local folder:
 
-- `faces_temp/` → user face images
-- `employees_temp.xlsx` → name/image path records
-- `trainer_safe.yml` → LBPH face recognition model
+📂 **Main directory**:  
+`C:\Users\<username>\AppData\Local\FaceRecognitionApp`
 
-🪟 To access:
-- Press `Win + R`
-- Type `%temp%`
-- Navigate to the folders listed above
+📁 Contents:
+- `faces_temp/` → face image folders per user
+- `employees_temp.xlsx` → Excel log of names and paths
+- `trainer_safe.yml` → trained LBPH face recognition model
+- `haarcascade_safe.xml` → Haarcascade classifier
+- `labels_map.txt` → ID-to-path map for trained model
+
+✔️ These files are preserved across reboots and not deleted like temp files.
 
 ---
 
 ## 🇬🇧 What Happens in `app.py`?
 
 ### 🔧 Configuration
-- Temp paths, Haarcascade model, MySQL credentials
+- Persistent storage paths (`common_paths.py`)
+- Haarcascade safety check
+- MySQL credentials
 
 ### 🏠 `/` Route – Home
 - Displays today’s attendance and registered user list
 
 ### ➕ `/add_person`
-- Starts webcam via `recognition.py` and collects 50 face images
-- Saves face images and Excel record
+- Starts webcam via `recognition.py`, collects 50 face images
+- Saves images into user folder
+- Creates an Excel file with image paths
 
 ### 💾 `/save_to_sql`
-- Reads Excel file and inserts users into MySQL
-- Calls `train.py` to retrain model
+- Reads the Excel file
+- Inserts users into MySQL `employees` table
+- Runs `train.py` to train the model and save `trainer.yml`
 
 ### 🟢 `/start_recognition`
 - Calls `recognitionStep2.py` to start face recognition
-- Matches faces and logs attendance
+- Matches faces and logs attendance into `attendance` table
 
 ### 🗑️ `/delete_user`
-- Deletes a selected user from:
-  - `employees` table
-  - `attendance` table
-  - `faces_temp/<username>/` folder
-- Confirm popup shown before deletion
+- Deletes:
+  - User from `employees` and `attendance` tables
+  - Their folder in `faces_temp/`
+- A confirmation popup ensures safety before deletion
 
 ---
 
 ## 🇹🇷 `app.py` Ne Yapar?
 
 ### 🔧 Yapılandırma
-- Geçici dosyalar, model yolu ve veritabanı ayarları tanımlanır
+- Kalıcı dizinler `common_paths.py` ile belirlenir
+- Haarcascade ve veritabanı ayarları kontrol edilir
 
 ### 🏠 Ana Sayfa (`/`)
 - Günlük yoklamaları ve kullanıcı listesini gösterir
 
 ### ➕ `/add_person`
-- Kamera açılır, yüz verisi toplanır (50 fotoğraf)
-- Excel dosyası oluşturulur
+- Kamera açılır, 50 yüz fotoğrafı alınır
+- Kullanıcıya özel klasör ve Excel dosyası oluşturulur
 
 ### 💾 `/save_to_sql`
-- Excel'den MySQL'e kayıt ekler
-- `train.py` ile yüz tanıma modeli eğitilir
+- Excel'deki kullanıcılar MySQL veritabanına eklenir
+- `train.py` çalıştırılarak model eğitilir ve kaydedilir
 
 ### 🟢 `/start_recognition`
-- Canlı kamera açılır, yüz tanıma yapılır
-- Veritabanına katılım kaydı eklenir
+- Canlı kamera tanıma başlatılır (`recognitionStep2.py`)
+- Tanınan kişi için günlük giriş kaydı eklenir
 
 ### 🗑️ `/delete_user`
-- Kullanıcıyı SQL'den ve dosya sisteminden siler
-- Silmeden önce onay penceresi gösterilir
+- Kullanıcıyı SQL’den ve dosya sisteminden siler
+- Silmeden önce onay penceresi çıkar
 
 ---
 
 ## 🧩 Özellikler / Features
 
-- ✅ Yüz verisi toplama (50 fotoğraf)
-- ✅ Excel destekli toplu veri kaydı
-- ✅ SQL'e çalışan ekleme ve yoklama yazımı
-- ✅ LBPH model eğitimi
-- ✅ Canlı yüz tanıma ile yoklama takibi
-- ✅ Flask tabanlı modern web arayüzü
-- ✅ Kullanıcı silme ve doğrulama penceresi
-- ✅ JavaScript animasyon ve dinamik arayüz
+- ✅ Webcam face data collection (50 photos)
+- ✅ Excel-based data registration
+- ✅ MySQL database integration (insert + log attendance)
+- ✅ LBPH model training
+- ✅ Real-time face recognition
+- ✅ Flask-based responsive UI
+- ✅ User deletion with JS confirmation
+- ✅ Animations and effects (click, hover, transition)
 
 ---
 
-## 🧰 Kullanılan Teknolojiler / Technologies
+## 🧰 Technologies Used
 
 - Python
 - OpenCV (LBPH + Haarcascade)
 - Flask
 - MySQL
 - Openpyxl
-- HTML + CSS + JavaScript (click effect, confirm dialogs)
+- HTML + CSS + JavaScript (confirm, animations)
 
 ---
 
-## 📁 Klasör Yapısı / File Structure
+## 📁 File Structure
 
 ```plaintext
 face-recognition-attendance/
 ├── app.py                     # Main Flask app
-├── train.py                   # Model training (LBPH)
-├── recognition.py             # Webcam photo capture
-├── recognitionStep2.py        # Real-time face recognition
-├── save_sql.py                # Save Excel data to MySQL
-├── excel_to_sql.py            # Optional Excel importer
-├── schema.sql                 # MySQL schema (employees + attendance)
+├── train.py                   # Train model using images
+├── recognition.py             # Capture face images
+├── recognitionStep2.py        # Real-time recognition
+├── save_sql.py                # Save Excel to MySQL
+├── excel_to_sql.py            # (Optional) Convert all images to Excel
+├── common_paths.py            # Centralized path definitions
+├── schema.sql                 # MySQL table schema
 ├── templates/
-│   └── index.html             # Main HTML UI
+│   └── index.html             # Web interface
 ├── static/
-│   ├── style.css              # CSS (optional)
-│   └── script.js              # JS click effects, confirm, etc.
-├── .gitignore                 # Ignored files
-├── requirements.txt           # Dependencies
-└── README.md                  # Project documentation
+│   ├── style.css              # UI styling
+│   └── script.js              # JS animations + confirm dialogs
+├── requirements.txt           # Python dependencies
+└── README.md                  # Project overview and usage

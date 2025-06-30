@@ -5,18 +5,22 @@ import openpyxl
 import mysql.connector
 from datetime import datetime
 import sys
-import tempfile
 import shutil
+from common_paths import (
+    FACES_DIR, EXCEL_PATH, TRAINER_PATH,
+    HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
+)
 
 app = Flask(__name__)
+# Gerekli klasörleri oluştur (ilk kullanım için güvenli)
+os.makedirs(FACES_DIR, exist_ok=True)
+os.makedirs(os.path.dirname(EXCEL_PATH), exist_ok=True)
 
-# Geçici yollar
-TEMP_DIR = tempfile.gettempdir()
-FACES_DIR = os.path.join(TEMP_DIR, "faces_temp")
-EXCEL_PATH = os.path.join(TEMP_DIR, "employees_temp.xlsx")
-HAAR_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "haarcascade_frontalface_default.xml")
-HAAR_TEMP_PATH = os.path.join(TEMP_DIR, "haarcascade_safe.xml")
-TRAINER_PATH = os.path.join(TEMP_DIR, "trainer_safe.yml")
+
+
+# Haarcascade'ı güvenli klasöre kopyala
+if not os.path.exists(HAAR_SAFE_PATH):
+    shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
 # Veritabanı ayarları
 DB_CONFIG = {
@@ -33,11 +37,9 @@ def index():
         conn = mysql.connector.connect(**DB_CONFIG)
         cursor = conn.cursor()
 
-        # Kullanıcı adlarını benzersiz olarak al
         cursor.execute("SELECT DISTINCT name FROM employees")
         employees = [row[0] for row in cursor.fetchall()]
 
-        # Günlük yoklama
         cursor.execute("""
             SELECT attendance.id, employees.name, attendance.employee_id, attendance.timestamp
             FROM attendance
@@ -48,18 +50,14 @@ def index():
         attendance = cursor.fetchall()
         conn.close()
     except Exception as e:
-        print("Veritabanı Hatası:", e)
+        print("❌ Veritabanı hatası:", e)
 
-    return render_template('index.html',
-                           employees=employees,
-                           attendances=attendance,
-                           user_count=len(employees))
+    return render_template('index.html', employees=employees, attendances=attendance, user_count=len(employees))
 
 @app.route('/add_person', methods=['POST'])
 def add_person():
     name = request.form['name'].strip()
     if not name:
-        print("⚠️ Boş isim girildi.")
         return redirect('/')
 
     try:
@@ -67,7 +65,7 @@ def add_person():
             "python", os.path.join(os.path.dirname(__file__), "recognition.py"), name
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
     except Exception as e:
-        print("❌ Kamera başlatılamadı:", e)
+        print("❌ Kamera hatası:", e)
 
     person_folder = os.path.join(FACES_DIR, name)
     if os.path.exists(person_folder) and os.listdir(person_folder):
@@ -87,7 +85,6 @@ def add_person():
 @app.route('/save_to_sql', methods=['POST'])
 def save_to_sql():
     if not os.path.exists(EXCEL_PATH):
-        print("❌ Excel dosyası bulunamadı!")
         return redirect('/')
 
     try:
@@ -97,26 +94,25 @@ def save_to_sql():
         sheet = wb.active
 
         if sheet.max_row < 2:
-            print("❌ Excel dosyası boş. Kayıt yok.")
             return redirect('/')
 
         for row in sheet.iter_rows(min_row=2, values_only=True):
             name, photo_path = row
-            if not name or not photo_path:
-                continue
-            cursor.execute("INSERT INTO employees (name, photo_path) VALUES (%s, %s)",
-                           (name.strip(), photo_path.strip()))
+            if name and photo_path:
+                cursor.execute("INSERT INTO employees (name, photo_path) VALUES (%s, %s)",
+                               (name.strip(), photo_path.strip()))
 
         conn.commit()
         conn.close()
-        print("✅ SQL aktarımı tamamlandı.")
 
         subprocess.call([
             "python", os.path.join(os.path.dirname(__file__), "train.py")
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
 
+        print("✅ Model eğitildi ve veriler kaydedildi.")
+
     except Exception as e:
-        print("❌ DB veya Eğitim Hatası:", e)
+        print("❌ SQL veya eğitim hatası:", e)
 
     return redirect('/')
 
@@ -127,45 +123,37 @@ def start_recognition():
             "python", os.path.join(os.path.dirname(__file__), "recognitionStep2.py")
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
     except Exception as e:
-        print("❌ Tanıma başlatılamadı:", e)
+        print("❌ Canlı tanıma başlatılamadı:", e)
 
     return redirect('/')
 
-# ❌ Kullanıcı silme
 @app.route('/delete_user', methods=['POST'])
 def delete_user():
     name = request.form.get('name', '').strip()
     if not name:
-        print("❌ Silinecek isim alınamadı.")
         return redirect('/')
 
     try:
         conn = mysql.connector.connect(**DB_CONFIG)
         cursor = conn.cursor()
 
-        # Önce attendance verilerini sil
         cursor.execute("""
             DELETE FROM attendance 
             WHERE employee_id IN (SELECT id FROM employees WHERE name = %s)
         """, (name,))
-
-        # Sonra employees tablosundan sil
         cursor.execute("DELETE FROM employees WHERE name = %s", (name,))
         conn.commit()
         conn.close()
-        print(f"🗑️ Kullanıcı silindi: {name}")
 
-        # 🔥 Fotoğraf klasörünü sil
         user_folder = os.path.join(FACES_DIR, name)
         if os.path.exists(user_folder):
             shutil.rmtree(user_folder)
-            print(f"📁 {name} klasörü silindi.")
+            print(f"🗑️ {name} klasörü silindi.")
 
     except Exception as e:
         print("❌ Kullanıcı silme hatası:", e)
 
     return redirect('/')
-
 
 if __name__ == '__main__':
     app.run(debug=True)
