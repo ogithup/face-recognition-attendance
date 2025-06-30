@@ -65,6 +65,22 @@
             background-color: #007a99;
             transform: scale(1.02);
         }
+        .delete-btn {
+            background-color: crimson;
+            padding: 4px 10px;
+            border: none;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-left: 10px;
+            transition: all 0.3s ease;
+        }
+        .delete-btn:hover {
+            background-color: darkred;
+            transform: scale(1.05);
+
+        }
         p {
             margin-top: 10px;
             font-style: italic;
@@ -117,7 +133,13 @@
         <h3>👥 User List:</h3>
         <ul>
             {% for name in employees %}
-                <li>{{ name }}</li>
+            <li>
+                {{ name }}
+                <form action="/delete_user" method="post" style="display:inline;" onsubmit="return confirm('‘{{ name }}’ adlı kullanıcıyı silmek istiyor musunuz?')">
+                    <input type="hidden" name="name" value="{{ name }}">
+                    <button type="submit" class="delete-btn">Delete User 🗑️</button>
+                </form>
+            </li>
             {% endfor %}
         </ul>
     </div>

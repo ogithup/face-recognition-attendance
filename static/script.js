@@ -2,7 +2,7 @@ document.addEventListener("DOMContentLoaded", function () {
     // Tüm butonlara hover animasyonu zaten CSS'te var
     // Ekstra etkileşim: tıklanınca dönüş efekti veriyoruz
 
-    const buttons = document.querySelectorAll(".btn");
+    const buttons = document.querySelectorAll(".btn, .delete-btn");
 
     buttons.forEach(button => {
         button.addEventListener("click", () => {

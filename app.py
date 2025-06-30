@@ -6,6 +6,7 @@ import mysql.connector
 from datetime import datetime
 import sys
 import tempfile
+import shutil
 
 app = Flask(__name__)
 
@@ -129,6 +130,42 @@ def start_recognition():
         print("❌ Tanıma başlatılamadı:", e)
 
     return redirect('/')
+
+# ❌ Kullanıcı silme
+@app.route('/delete_user', methods=['POST'])
+def delete_user():
+    name = request.form.get('name', '').strip()
+    if not name:
+        print("❌ Silinecek isim alınamadı.")
+        return redirect('/')
+
+    try:
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cursor = conn.cursor()
+
+        # Önce attendance verilerini sil
+        cursor.execute("""
+            DELETE FROM attendance 
+            WHERE employee_id IN (SELECT id FROM employees WHERE name = %s)
+        """, (name,))
+
+        # Sonra employees tablosundan sil
+        cursor.execute("DELETE FROM employees WHERE name = %s", (name,))
+        conn.commit()
+        conn.close()
+        print(f"🗑️ Kullanıcı silindi: {name}")
+
+        # 🔥 Fotoğraf klasörünü sil
+        user_folder = os.path.join(FACES_DIR, name)
+        if os.path.exists(user_folder):
+            shutil.rmtree(user_folder)
+            print(f"📁 {name} klasörü silindi.")
+
+    except Exception as e:
+        print("❌ Kullanıcı silme hatası:", e)
+
+    return redirect('/')
+
 
 if __name__ == '__main__':
     app.run(debug=True)
