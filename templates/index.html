@@ -3,65 +3,95 @@
 <head>
     <meta charset="UTF-8">
     <title>Face Recognition Panel</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto&display=swap">
     <style>
         body {
-            font-family: Arial;
+            font-family: 'Roboto', sans-serif;
             display: flex;
             justify-content: space-around;
             background: #f2f2f2;
             padding: 30px;
+            flex-wrap: wrap;
         }
         .panel {
             background: #e6e6e6;
             padding: 20px;
-            border-radius: 10px;
+            border-radius: 12px;
             width: 45%;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
         }
         h2 {
             background: #004d66;
             color: white;
-            padding: 10px;
+            padding: 12px;
             border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
         }
         table {
             width: 100%;
             border-collapse: collapse;
+            border-radius: 6px;
+            overflow: hidden;
         }
         th, td {
-            padding: 8px;
+            padding: 10px;
             text-align: center;
-            border: 1px solid #ccc;
+            border-bottom: 1px solid #ccc;
+        }
+        tr:hover {
+            background-color: #f0f8ff;
         }
         input, button {
             padding: 10px;
             margin: 10px 0;
             width: 100%;
+            border-radius: 6px;
         }
-        button {
-            background: #333;
+        input {
+            border: 1px solid #ccc;
+        }
+        .btn {
+            background: #004d66;
             color: white;
             border: none;
-            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s ease;
         }
-        button:hover {
-            background: #555;
+        .btn:hover {
+            background-color: #007a99;
+            transform: scale(1.02);
+        }
+        p {
+            margin-top: 20px;
+            font-style: italic;
+        }
+        @media (max-width: 1000px) {
+            .panel {
+                width: 90%;
+            }
         }
     </style>
 </head>
 <body>
     <div class="panel">
-        <h2>Today's Attendance</h2>
-        <form action="/start_recognition" method="post">
-            <button type="submit">Take Attendance ✅</button>
-        </form>
+        <h2>
+            Today's Attendance
+            <form action="/start_recognition" method="post" style="display: inline;">
+                <button type="submit" class="btn">Take Attendance ✅</button>
+            </form>
+        </h2>
         <table>
             <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
             {% for att in attendances %}
             <tr>
                 <td>{{ loop.index }}</td>
-                <td>{{ att[1] }}</td>  <!-- Name -->
-                <td>{{ att[0] }}</td>  <!-- Attendance ID -->
-                <td>{{ att[3] }}</td>  <!-- Timestamp -->
+                <td>{{ att[1] }}</td>
+                <td>{{ att[0] }}</td>
+                <td>{{ att[3] }}</td>
             </tr>
             {% endfor %}
         </table>
@@ -71,14 +101,17 @@
         <h2>Add New User 👤</h2>
         <form action="/add_person" method="post">
             <input type="text" name="name" placeholder="Enter New User Name*" required>
-            <button type="submit">Add New User</button>
+            <button type="submit" class="btn">Add New User</button>
         </form>
 
         <form action="/save_to_sql" method="post">
-            <button type="submit">Sisteme Kaydet ve Eğit 📚</button>
+            <button type="submit" class="btn">Sisteme Kaydet ve Eğit 📚</button>
         </form>
 
-        <p><i>Total Users in Database: {{ employees|length }}</i></p>
+        <p>Total Users in Database: {{ employees|length }}</p>
     </div>
+
+    <!-- JavaScript bağlantısı -->
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>
