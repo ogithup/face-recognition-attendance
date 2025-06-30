@@ -1,123 +1,133 @@
 # 👤 Face Recognition Attendance System (Python + OpenCV + MySQL)
 
-This project is a facial recognition-based attendance system for tracking employee check-ins and check-outs. User face images are processed using OpenCV, stored in a MySQL database, and managed through a Flask-based web interface. Employee data can also be bulk uploaded via Excel files.
+A complete facial recognition-based attendance system using Python, OpenCV, MySQL, and Flask. It enables you to register users via webcam, train a model, recognize faces in real time, and record attendance data. A simple web interface allows you to manage users and monitor attendance.
 
 ---
 
-## 📌 Important Note – Local Temp Folder
+## 🔄 Updates (June 30, 2025)
 
-- During face data collection and model training, temporary files are saved in your system's local **Temp folder**.
-- These include:
-  - `employees_temp.xlsx` → stores names and face image paths
-  - `faces_temp/` → stores face images for each user
-  - `trainer_safe.yml` → trained face recognition model
-- **To view these files:**
-  - Press `Win + R`
-  - Type `%temp%` and press Enter
-  - Navigate to the `faces_temp` and related files
+- ✅ Flask web panel now includes **Delete User 🗑️** functionality
+- ✅ Deleting a user also removes:
+  - The user's SQL records (`employees` and `attendance` tables)
+  - Their image folder in the `faces_temp/` directory
+- ✅ JavaScript effects added:
+  - Button click animations (`.clicked` class)
+  - Confirmation dialog before deleting a user
+- ✅ Cleaner UI with hover, transition, and responsive styling
+- ✅ Only real users (not total images) are shown as **user count**
+
+---
+
+## 📌 Temp Folder Usage
+
+All face images and temporary files are stored in your system's **Temp directory**:
+
+- `faces_temp/` → user face images
+- `employees_temp.xlsx` → name/image path records
+- `trainer_safe.yml` → LBPH face recognition model
+
+🪟 To access:
+- Press `Win + R`
+- Type `%temp%`
+- Navigate to the folders listed above
 
 ---
 
 ## 🇬🇧 What Happens in `app.py`?
 
-`app.py` is the main controller for the entire Flask application. Here’s what it does step-by-step:
+### 🔧 Configuration
+- Temp paths, Haarcascade model, MySQL credentials
 
-### 1. Configuration
-- Defines project root and temp paths: `faces_temp`, `employees_temp.xlsx`, etc.
-- Connects to MySQL database via `DB_CONFIG`
+### 🏠 `/` Route – Home
+- Displays today’s attendance and registered user list
 
-### 2. `/` Route – Home Page
-- Displays today's attendance (only for the current day)
-- Shows list of employees
-- Uses HTML `index.html` template to render data
+### ➕ `/add_person`
+- Starts webcam via `recognition.py` and collects 50 face images
+- Saves face images and Excel record
 
-### 3. `/add_person` – Add New Employee
-- Takes a name from the form input
-- Calls `recognition.py` to collect 50 face images via webcam
-- Stores images in `faces_temp/<name>/`
-- Creates `employees_temp.xlsx` with name + image paths
+### 💾 `/save_to_sql`
+- Reads Excel file and inserts users into MySQL
+- Calls `train.py` to retrain model
 
-### 4. `/save_to_sql` – Save to MySQL and Train Model
-- Reads the `employees_temp.xlsx` file
-- Inserts employee and photo path into `employees` table
-- Calls `train.py` to train an LBPH face recognition model using those photos
+### 🟢 `/start_recognition`
+- Calls `recognitionStep2.py` to start face recognition
+- Matches faces and logs attendance
 
-### 5. `/start_recognition` – Start Real-time Attendance
-- Calls `recognitionStep2.py`
-- Opens webcam, identifies faces, and logs attendance if a match is found
-- Writes entry to `attendance` table in database
+### 🗑️ `/delete_user`
+- Deletes a selected user from:
+  - `employees` table
+  - `attendance` table
+  - `faces_temp/<username>/` folder
+- Confirm popup shown before deletion
 
 ---
 
 ## 🇹🇷 `app.py` Ne Yapar?
 
-`app.py` Flask tabanlı arayüzün merkez dosyasıdır. Görevleri adım adım:
+### 🔧 Yapılandırma
+- Geçici dosyalar, model yolu ve veritabanı ayarları tanımlanır
 
-### 1. Yapılandırma
-- `faces_temp`, `employees_temp.xlsx` gibi geçici yolları tanımlar
-- MySQL veritabanı bağlantı ayarlarını yapar
+### 🏠 Ana Sayfa (`/`)
+- Günlük yoklamaları ve kullanıcı listesini gösterir
 
-### 2. `/` Ana Sayfa
-- Bugüne ait yoklamayı listeler
-- Kayıtlı çalışanları listeler
-- `index.html` şablonunu kullanarak sayfayı oluşturur
+### ➕ `/add_person`
+- Kamera açılır, yüz verisi toplanır (50 fotoğraf)
+- Excel dosyası oluşturulur
 
-### 3. `/add_person` – Yeni Kişi Ekle
-- Formdan alınan ismi alır
-- `recognition.py` dosyasını çağırarak kamera ile 50 yüz fotoğrafı toplar
-- `faces_temp/<isim>/` klasörüne kaydeder
-- Foto yollarıyla birlikte `employees_temp.xlsx` dosyasını oluşturur
+### 💾 `/save_to_sql`
+- Excel'den MySQL'e kayıt ekler
+- `train.py` ile yüz tanıma modeli eğitilir
 
-### 4. `/save_to_sql` – SQL'e Kaydet & Model Eğit
-- Excel dosyasını okur
-- Her satırdaki ismi ve foto yolunu `employees` tablosuna yazar
-- `train.py` dosyasını çalıştırarak LBPH yüz tanıma modelini eğitir
+### 🟢 `/start_recognition`
+- Canlı kamera açılır, yüz tanıma yapılır
+- Veritabanına katılım kaydı eklenir
 
-### 5. `/start_recognition` – Canlı Tanıma Başlat
-- `recognitionStep2.py` dosyasını çalıştırır
-- Kamera açılır, yüz tanınırsa giriş veritabanına yazılır
-- `attendance` tablosuna kayıt oluşturur
+### 🗑️ `/delete_user`
+- Kullanıcıyı SQL'den ve dosya sisteminden siler
+- Silmeden önce onay penceresi gösterilir
 
 ---
 
-## Özellikler / Features
+## 🧩 Özellikler / Features
 
-- ✅ 50 fotoğrafla yüz verisi toplama (otomatik yönlendirme ile)
-- ✅ `employees.xlsx` ile toplu çalışan yükleme
-- ✅ MySQL'e çalışan ve yüz verisi kaydı
-- ✅ `train.py` ile LBPH modeli eğitme
-- ✅ `recognition.py` ile canlı kamera ile yüz tanıma ve MySQL'e yoklama kaydı
-- ✅ Flask tabanlı web arayüzü: kişi ekleme, listeleme, kontrol
-- ✅ Gerçek zamanlı güncellenebilir yapı
+- ✅ Yüz verisi toplama (50 fotoğraf)
+- ✅ Excel destekli toplu veri kaydı
+- ✅ SQL'e çalışan ekleme ve yoklama yazımı
+- ✅ LBPH model eğitimi
+- ✅ Canlı yüz tanıma ile yoklama takibi
+- ✅ Flask tabanlı modern web arayüzü
+- ✅ Kullanıcı silme ve doğrulama penceresi
+- ✅ JavaScript animasyon ve dinamik arayüz
 
 ---
 
 ## 🧰 Kullanılan Teknolojiler / Technologies
 
 - Python
-- OpenCV (Haarcascade + LBPH)
-- MySQL / MySQL Connector
+- OpenCV (LBPH + Haarcascade)
 - Flask
+- MySQL
 - Openpyxl
-- PIL / NumPy
+- HTML + CSS + JavaScript (click effect, confirm dialogs)
 
 ---
 
-## 📁 Klasör ve Dosya Yapısı / File Structure
+## 📁 Klasör Yapısı / File Structure
 
 ```plaintext
 face-recognition-attendance/
-├── app.py                     # Flask web arayüzü / main app controller
-├── train.py                   # Model eğitimi / model training
-├── recognition.py             # Yüz fotoğrafı toplama / face capture
-├── recognitionStep2.py        # Canlı tanıma / real-time recognition
-├── save_sql.py                # SQL'e veri yazma / saving to MySQL
-├── excel_to_sql.py            # Excel'den verileri al / import from Excel
-├── schema.sql                 # MySQL tablo yapısı / database schema
-├── requirements.txt           # Gerekli paketler / dependencies
+├── app.py                     # Main Flask app
+├── train.py                   # Model training (LBPH)
+├── recognition.py             # Webcam photo capture
+├── recognitionStep2.py        # Real-time face recognition
+├── save_sql.py                # Save Excel data to MySQL
+├── excel_to_sql.py            # Optional Excel importer
+├── schema.sql                 # MySQL schema (employees + attendance)
 ├── templates/
-│   └── index.html             # Web arayüz HTML
-├── static/                    # CSS, JS gibi statik dosyalar
-├── .gitignore                 # Hariç tutulan dosyalar listesi
-├── README.md                  # Bu belge
-```
+│   └── index.html             # Main HTML UI
+├── static/
+│   ├── style.css              # CSS (optional)
+│   └── script.js              # JS click effects, confirm, etc.
+├── .gitignore                 # Ignored files
+├── requirements.txt           # Dependencies
+└── README.md                  # Project documentation
