@@ -1,5 +1,3 @@
-# Güncellenmiş Tümleşik Flask Yüz Tanıma Sistemi
-
 from flask import Flask, render_template, request, redirect
 import subprocess
 import os
@@ -27,16 +25,18 @@ DB_CONFIG = {
     "database": "github_web_db"
 }
 
-# Ana sayfa
 @app.route('/')
 def index():
     employees, attendance = [], []
     try:
         conn = mysql.connector.connect(**DB_CONFIG)
         cursor = conn.cursor()
-        cursor.execute("SELECT id, name, created_at FROM employees")
-        employees = cursor.fetchall()
 
+        # Kullanıcı adlarını benzersiz olarak al
+        cursor.execute("SELECT DISTINCT name FROM employees")
+        employees = [row[0] for row in cursor.fetchall()]
+
+        # Günlük yoklama
         cursor.execute("""
             SELECT attendance.id, employees.name, attendance.employee_id, attendance.timestamp
             FROM attendance
@@ -49,9 +49,11 @@ def index():
     except Exception as e:
         print("Veritabanı Hatası:", e)
 
-    return render_template('index.html', employees=employees, attendances=attendance)
+    return render_template('index.html',
+                           employees=employees,
+                           attendances=attendance,
+                           user_count=len(employees))
 
-# Yeni kişi ekle ve foto toplama
 @app.route('/add_person', methods=['POST'])
 def add_person():
     name = request.form['name'].strip()
@@ -81,7 +83,6 @@ def add_person():
 
     return redirect('/')
 
-# Excel'den SQL'e kaydet ve modeli eğit
 @app.route('/save_to_sql', methods=['POST'])
 def save_to_sql():
     if not os.path.exists(EXCEL_PATH):
@@ -118,7 +119,6 @@ def save_to_sql():
 
     return redirect('/')
 
-# Canlı tanımayı başlat
 @app.route('/start_recognition', methods=['POST'])
 def start_recognition():
     try:

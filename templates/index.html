@@ -66,8 +66,12 @@
             transform: scale(1.02);
         }
         p {
-            margin-top: 20px;
+            margin-top: 10px;
             font-style: italic;
+        }
+        ul {
+            margin-top: 5px;
+            padding-left: 20px;
         }
         @media (max-width: 1000px) {
             .panel {
@@ -108,10 +112,16 @@
             <button type="submit" class="btn">Sisteme Kaydet ve Eğit 📚</button>
         </form>
 
-        <p>Total Users in Database: {{ employees|length }}</p>
+        <p><b>Total Registered Users:</b> {{ user_count }}</p>
+
+        <h3>👥 User List:</h3>
+        <ul>
+            {% for name in employees %}
+                <li>{{ name }}</li>
+            {% endfor %}
+        </ul>
     </div>
 
-    <!-- JavaScript bağlantısı -->
     <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>
