@@ -1,16 +1,16 @@
-from flask import Flask, render_template, request, redirect, flash
+from flask import Flask, render_template, request, redirect, flash, jsonify
 import subprocess
 import os
 import openpyxl
 import mysql.connector
-from datetime import datetime
+from datetime import datetime, date
 import sys
 import shutil
 from common_paths import FACES_DIR, EXCEL_PATH, TRAINER_PATH, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
 from db_utils import is_person_in_db
 
 app = Flask(__name__)
-app.secret_key = "face_app_secret_key"  # Flash mesajları için gerekli
+app.secret_key = "face_app_secret_key"
 
 os.makedirs(FACES_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(EXCEL_PATH), exist_ok=True)
@@ -48,6 +48,34 @@ def index():
         print("❌ Veritabanı hatası:", e)
 
     return render_template('index.html', employees=employees, attendances=attendance, user_count=len(employees))
+
+@app.route('/get_attendance')
+def get_attendance():
+    try:
+        conn = mysql.connector.connect(**DB_CONFIG)
+        cursor = conn.cursor()
+
+        cursor.execute("""
+            SELECT attendance.id, employees.name, attendance.employee_id, attendance.timestamp
+            FROM attendance
+            JOIN employees ON attendance.employee_id = employees.id
+            WHERE DATE(attendance.timestamp) = CURDATE()
+            ORDER BY attendance.timestamp DESC
+        """)
+        rows = cursor.fetchall()
+        conn.close()
+
+        data = [{
+            "sno": i + 1,
+            "name": row[1],
+            "id": row[2],
+            "time": row[3].strftime('%Y-%m-%d %H:%M:%S')
+        } for i, row in enumerate(rows)]
+
+        return jsonify(data)
+    
+    except Exception as e:
+        return jsonify([])
 
 @app.route('/add_person', methods=['POST'])
 def add_person():

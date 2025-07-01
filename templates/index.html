@@ -125,16 +125,20 @@
                 <button type="submit" class="btn">Take Attendance ✅</button>
             </form>
         </h2>
-        <table>
-            <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
-            {% for att in attendances %}
-            <tr>
-                <td>{{ loop.index }}</td>
-                <td>{{ att[1] }}</td>
-                <td>{{ att[0] }}</td>
-                <td>{{ att[3] }}</td>
-            </tr>
-            {% endfor %}
+        <table id="attendance-table">
+            <thead>
+                <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
+            </thead>
+            <tbody>
+                {% for att in attendances %}
+                <tr>
+                    <td>{{ loop.index }}</td>
+                    <td>{{ att[1] }}</td>
+                    <td>{{ att[0] }}</td>
+                    <td>{{ att[3] }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
         </table>
     </div>
 
@@ -165,6 +169,35 @@
         </ul>
     </div>
 
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
+    <!-- ✅ Canlı yoklama yenileme JS kodu -->
+    <script>
+    function fetchAttendance() {
+        fetch('/get_attendance')
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.querySelector('#attendance-table tbody');
+            if (!tbody) return;
+
+            tbody.innerHTML = '';
+            data.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${row.sno}</td>
+                    <td>${row.name}</td>
+                    <td>${row.id}</td>
+                    <td>${row.time}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        });
+    }
+
+    // Sayfa yüklendiğinde ve her 5 saniyede bir yenile
+    window.onload = function() {
+        fetchAttendance();
+        setInterval(fetchAttendance, 5000);
+    };
+    </script>
+
 </body>
 </html>
