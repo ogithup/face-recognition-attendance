@@ -1,142 +1,90 @@
 # 👤 Face Recognition Attendance System (Python + OpenCV + MySQL)
 
-A complete facial recognition-based attendance system using Python, OpenCV, MySQL, and Flask. It enables you to register users via webcam, train a model, recognize faces in real time, and record attendance data. A simple web interface allows you to manage users and monitor attendance.
+A complete facial recognition-based attendance system using Python, OpenCV, MySQL, and Flask. This system allows users to be registered via webcam, trained using an LBPH model, and recognized in real time. A web interface built with Flask helps manage all operations with visual feedback.
 
 ---
 
-## 🔄 Updates (June 30, 2025)
-
-- ✅ Flask web panel now includes **Delete User 🗑️** functionality
-- ✅ Deleting a user also removes:
-  - The user's SQL records (`employees` and `attendance` tables)
-  - Their image folder in the `faces_temp/` directory
-- ✅ JavaScript effects added:
-  - Button click animations (`.clicked` class)
-  - Confirmation dialog before deleting a user
-- ✅ Cleaner UI with hover, transition, and responsive styling
-- ✅ Only real users (not total images) are shown as **user count**
-- ✅ Switched from **Temp folder** to a **persistent directory**:  
-  `C:\Users\<username>\AppData\Local\FaceRecognitionApp`
-
----
-
-## 📌 File Storage (No Temp Usage)
-
-All face images and related data are now stored in a persistent local folder:
-
-📂 **Main directory**:  
-`C:\Users\<username>\AppData\Local\FaceRecognitionApp`
-
-📁 Contents:
-- `faces_temp/` → face image folders per user
-- `employees_temp.xlsx` → Excel log of names and paths
-- `trainer_safe.yml` → trained LBPH face recognition model
-- `haarcascade_safe.xml` → Haarcascade classifier
-- `labels_map.txt` → ID-to-path map for trained model
-
-✔️ These files are preserved across reboots and not deleted like temp files.
+## 🔄 Recent Updates (July 1, 2025)
+- ✅ Web interface via Flask
+- ✅ Live face detection and real-time attendance logging
+- ✅ User registration via webcam
+- ✅ MySQL database integration for users and attendance
+- ✅ Excel-based user import and log
+- ✅ Model training using LBPH
+- ✅ User deletion with confirmation
+- ✅ JavaScript animations and confirmation dialogs
+- ✅ Flash message support on UI (success/warning/error)
+- ✅ Turkish interface and messages
+- ⚠️ **Note**: Non-ASCII characters (e.g. `ğ`, `ü`, `ş`) are not supported in file/folder names. Use normalized names (e.g. `Oguz` instead of `Oğuz`).
 
 ---
 
-## 🇬🇧 What Happens in `app.py`?
-
-### 🔧 Configuration
-- Persistent storage paths (`common_paths.py`)
-- Haarcascade safety check
-- MySQL credentials
-
-### 🏠 `/` Route – Home
-- Displays today’s attendance and registered user list
-
-### ➕ `/add_person`
-- Starts webcam via `recognition.py`, collects 50 face images
-- Saves images into user folder
-- Creates an Excel file with image paths
-
-### 💾 `/save_to_sql`
-- Reads the Excel file
-- Inserts users into MySQL `employees` table
-- Runs `train.py` to train the model and save `trainer.yml`
-
-### 🟢 `/start_recognition`
-- Calls `recognitionStep2.py` to start face recognition
-- Matches faces and logs attendance into `attendance` table
-
-### 🗑️ `/delete_user`
-- Deletes:
-  - User from `employees` and `attendance` tables
-  - Their folder in `faces_temp/`
-- A confirmation popup ensures safety before deletion
-
----
-
-## 🇹🇷 `app.py` Ne Yapar?
-
-### 🔧 Yapılandırma
-- Kalıcı dizinler `common_paths.py` ile belirlenir
-- Haarcascade ve veritabanı ayarları kontrol edilir
-
-### 🏠 Ana Sayfa (`/`)
-- Günlük yoklamaları ve kullanıcı listesini gösterir
-
-### ➕ `/add_person`
-- Kamera açılır, 50 yüz fotoğrafı alınır
-- Kullanıcıya özel klasör ve Excel dosyası oluşturulur
-
-### 💾 `/save_to_sql`
-- Excel'deki kullanıcılar MySQL veritabanına eklenir
-- `train.py` çalıştırılarak model eğitilir ve kaydedilir
-
-### 🟢 `/start_recognition`
-- Canlı kamera tanıma başlatılır (`recognitionStep2.py`)
-- Tanınan kişi için günlük giriş kaydı eklenir
-
-### 🗑️ `/delete_user`
-- Kullanıcıyı SQL’den ve dosya sisteminden siler
-- Silmeden önce onay penceresi çıkar
-
----
-
-## 🧩 Özellikler / Features
-
-- ✅ Webcam face data collection (50 photos)
-- ✅ Excel-based data registration
-- ✅ MySQL database integration (insert + log attendance)
-- ✅ LBPH model training
-- ✅ Real-time face recognition
-- ✅ Flask-based responsive UI
-- ✅ User deletion with JS confirmation
-- ✅ Animations and effects (click, hover, transition)
-
----
-
-## 🧰 Technologies Used
-
-- Python
-- OpenCV (LBPH + Haarcascade)
-- Flask
-- MySQL
-- Openpyxl
-- HTML + CSS + JavaScript (confirm, animations)
-
----
-
-## 📁 File Structure
+## 📂 File Structure
 
 ```plaintext
 face-recognition-attendance/
-├── app.py                     # Main Flask app
-├── train.py                   # Train model using images
-├── recognition.py             # Capture face images
-├── recognitionStep2.py        # Real-time recognition
-├── save_sql.py                # Save Excel to MySQL
-├── excel_to_sql.py            # (Optional) Convert all images to Excel
-├── common_paths.py            # Centralized path definitions
-├── schema.sql                 # MySQL table schema
+├── app.py                 # Main Flask app
+├── recognition.py         # Face image capture
+├── recognitionStep2.py    # Live face recognition
+├── train.py               # Model training (LBPH)
+├── save_sql.py            # Insert Excel data into MySQL
+├── excel.py               # Create Excel from image folders
+├── common_paths.py        # File and folder paths
+├── db_utils.py            # SQL helper functions (e.g., duplicate check)
 ├── templates/
-│   └── index.html             # Web interface
+│   └── index.html         # Main web UI (Jinja2)
 ├── static/
-│   ├── style.css              # UI styling
-│   └── script.js              # JS animations + confirm dialogs
-├── requirements.txt           # Python dependencies
-└── README.md                  # Project overview and usage
+│   └── script.js          # UI animations and confirmations
+├── faces/                 # All user face folders
+├── employees.xlsx         # Excel log of images
+├── trainer.yml            # LBPH trained model
+└── README.md              # Project overview and instructions
+
+
+⚙️ Technologies Used
+Python
+OpenCV (with Haarcascade + LBPH Face Recognizer)
+Flask
+MySQL (via mysql-connector-python)
+HTML + JavaScript
+Openpyxl (Excel integration)
+
+✅ Features
+Add a new person by capturing 50 face images
+Store faces in uniquely named folders
+Automatically log image paths to Excel
+Insert Excel records into MySQL (employees table)
+Train a facial recognition model
+Recognize people live and log attendance
+View today's attendance list
+Delete users from SQL + file system
+UI flash messages for feedback (success, warning, error)
+
+🖼️ User Interface
+The web interface (via index.html) shows:
+👥 Total registered users
+📅 Today's attendance list (live)
+➕ User registration form
+📚 "Save to SQL and Train" button
+🗑️ Delete user button with confirmation
+⚠️ Flash alerts for operations (in Turkish)
+
+🔧 How to Use
+pip install -r requirements.txt
+Ensure MySQL is running and database is created
+Update DB_CONFIG in app.py and db_utils.py
+Start the web server:
+python app.py
+
+Use the interface to:
+Add user
+Train model
+Start recognition
+Delete user
+
+
+⚠️ Known Limitations
+❌ Turkish characters (ğ, ü, ş, ç, ö, ı) in folder names may cause issues on some systems. Use ASCII-only names like Oguz, Cagla, Gunel.
+
+
+

@@ -1,11 +1,12 @@
+# ✅ recognition.py
 import cv2
 import os
 import time
 import sys
 import shutil
 from common_paths import FACES_DIR, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
+from db_utils import is_person_in_db
 
-# Haarcascade'ı kalıcı dizine kopyala
 if not os.path.exists(HAAR_ORIGINAL_PATH):
     print(f"❌ Haarcascade XML bulunamadı!\nBeklenen yol: {HAAR_ORIGINAL_PATH}")
     sys.exit()
@@ -13,6 +14,10 @@ if not os.path.exists(HAAR_ORIGINAL_PATH):
 shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
 def capture_faces(person_name, save_dir=FACES_DIR, count=50):
+    if is_person_in_db(person_name):
+        print(f"⚠️ '{person_name}' zaten veritabanında kayıtlı!")
+        return
+
     cam = cv2.VideoCapture(0)
     if not cam.isOpened():
         print("❌ Kamera açılamadı!")
@@ -24,7 +29,7 @@ def capture_faces(person_name, save_dir=FACES_DIR, count=50):
         return
 
     person_folder = os.path.join(save_dir, person_name)
-    os.makedirs(person_folder, exist_ok=True)
+    os.makedirs(person_folder)
     print(f"📁 Yüzler buraya kaydedilecek: {person_folder}")
 
     i = 0

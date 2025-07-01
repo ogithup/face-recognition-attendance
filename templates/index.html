@@ -79,15 +79,25 @@
         .delete-btn:hover {
             background-color: darkred;
             transform: scale(1.05);
-
         }
-        p {
-            margin-top: 10px;
-            font-style: italic;
+        .flash-message {
+            width: 90%;
+            margin: 10px auto;
+            padding: 10px 15px;
+            border-radius: 6px;
+            font-weight: bold;
         }
-        ul {
-            margin-top: 5px;
-            padding-left: 20px;
+        .flash-success {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .flash-warning {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .flash-error {
+            background-color: #f8d7da;
+            color: #721c24;
         }
         @media (max-width: 1000px) {
             .panel {
@@ -97,6 +107,17 @@
     </style>
 </head>
 <body>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="flash-message flash-{{ category }}">
+            {{ message }}
+          </div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
     <div class="panel">
         <h2>
             Today's Attendance

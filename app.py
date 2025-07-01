@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, redirect
+from flask import Flask, render_template, request, redirect, flash
 import subprocess
 import os
 import openpyxl
@@ -6,23 +6,18 @@ import mysql.connector
 from datetime import datetime
 import sys
 import shutil
-from common_paths import (
-    FACES_DIR, EXCEL_PATH, TRAINER_PATH,
-    HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
-)
+from common_paths import FACES_DIR, EXCEL_PATH, TRAINER_PATH, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
+from db_utils import is_person_in_db
 
 app = Flask(__name__)
-# Gerekli klasörleri oluştur (ilk kullanım için güvenli)
+app.secret_key = "face_app_secret_key"  # Flash mesajları için gerekli
+
 os.makedirs(FACES_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(EXCEL_PATH), exist_ok=True)
 
-
-
-# Haarcascade'ı güvenli klasöre kopyala
 if not os.path.exists(HAAR_SAFE_PATH):
     shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
-# Veritabanı ayarları
 DB_CONFIG = {
     "host": "localhost",
     "user": "root_user",
@@ -60,12 +55,17 @@ def add_person():
     if not name:
         return redirect('/')
 
+    if is_person_in_db(name):
+        flash(f"⚠️ {name} zaten veritabanında kayıtlı!", "warning")
+        return redirect('/')
+
     try:
         subprocess.call([
             "python", os.path.join(os.path.dirname(__file__), "recognition.py"), name
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
     except Exception as e:
-        print("❌ Kamera hatası:", e)
+        flash("❌ Kamera başlatılamadı!", "error")
+        return redirect('/')
 
     person_folder = os.path.join(FACES_DIR, name)
     if os.path.exists(person_folder) and os.listdir(person_folder):
@@ -80,11 +80,13 @@ def add_person():
 
         wb.save(EXCEL_PATH)
 
+    flash(f"✅ {name} için yüz verisi kaydedildi.", "success")
     return redirect('/')
 
 @app.route('/save_to_sql', methods=['POST'])
 def save_to_sql():
     if not os.path.exists(EXCEL_PATH):
+        flash("❌ Excel dosyası bulunamadı.", "error")
         return redirect('/')
 
     try:
@@ -94,13 +96,17 @@ def save_to_sql():
         sheet = wb.active
 
         if sheet.max_row < 2:
+            flash("⚠️ Excel boş, kayıt yapılmadı.", "warning")
             return redirect('/')
 
         for row in sheet.iter_rows(min_row=2, values_only=True):
             name, photo_path = row
             if name and photo_path:
-                cursor.execute("INSERT INTO employees (name, photo_path) VALUES (%s, %s)",
-                               (name.strip(), photo_path.strip()))
+                if not is_person_in_db(name.strip()):
+                    cursor.execute("INSERT INTO employees (name, photo_path) VALUES (%s, %s)",
+                                   (name.strip(), photo_path.strip()))
+                else:
+                    flash(f"⚠️ {name.strip()} zaten kayıtlı. Atlandı.", "warning")
 
         conn.commit()
         conn.close()
@@ -109,10 +115,10 @@ def save_to_sql():
             "python", os.path.join(os.path.dirname(__file__), "train.py")
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
 
-        print("✅ Model eğitildi ve veriler kaydedildi.")
+        flash("✅ Model eğitildi ve veriler kaydedildi.", "success")
 
     except Exception as e:
-        print("❌ SQL veya eğitim hatası:", e)
+        flash("❌ SQL veya eğitim sırasında hata oluştu.", "error")
 
     return redirect('/')
 
@@ -122,8 +128,9 @@ def start_recognition():
         subprocess.Popen([
             "python", os.path.join(os.path.dirname(__file__), "recognitionStep2.py")
         ], creationflags=subprocess.CREATE_NEW_CONSOLE if sys.platform == "win32" else 0)
+        flash("🔍 Yüz tanıma başlatıldı.", "success")
     except Exception as e:
-        print("❌ Canlı tanıma başlatılamadı:", e)
+        flash("❌ Canlı tanıma başlatılamadı.", "error")
 
     return redirect('/')
 
@@ -148,10 +155,11 @@ def delete_user():
         user_folder = os.path.join(FACES_DIR, name)
         if os.path.exists(user_folder):
             shutil.rmtree(user_folder)
-            print(f"🗑️ {name} klasörü silindi.")
+
+        flash(f"🗑️ {name} silindi.", "success")
 
     except Exception as e:
-        print("❌ Kullanıcı silme hatası:", e)
+        flash("❌ Kullanıcı silme hatası oluştu.", "error")
 
     return redirect('/')
 
