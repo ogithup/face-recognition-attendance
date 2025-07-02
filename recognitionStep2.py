@@ -84,6 +84,8 @@ while True:
                         cursor.execute("INSERT INTO attendance (employee_id) VALUES (%s)", (label,))
                         conn.commit()
                         print(f"✅ Giriş kaydedildi: {name}")
+                    else:
+                        print(f"⚠️ {name} bugün zaten giriş yaptı.")
                     conn.close()
                     kayitli_ids.add(label)
                 except Exception as e:
