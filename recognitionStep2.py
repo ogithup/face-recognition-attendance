@@ -1,10 +1,9 @@
 import cv2
 import numpy as np
 import mysql.connector
-from datetime import datetime, timedelta
+from datetime import datetime
 import os
 import shutil
-import time
 from common_paths import HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH, TRAINER_PATH
 
 # Model dosyası kontrolü
@@ -50,7 +49,7 @@ if not cap.isOpened():
     exit()
 
 print("🔍 Yüz tanıma başlatıldı. ESC ile çık.")
-kayitli_ids = {}
+kayitli_ids = set()
 
 while True:
     ret, frame = cap.read()
@@ -69,11 +68,7 @@ while True:
             color = (0, 255, 0)
             text = f"{name} ({confidence:.0f})"
 
-            now = datetime.now()
-            last_time = kayitli_ids.get(label)
-
-            # Her kullanıcı için sadece bugün içinde ilk giriş alınsın
-            if not last_time:
+            if label not in kayitli_ids:
                 try:
                     conn = mysql.connector.connect(
                         host="localhost",
@@ -82,17 +77,15 @@ while True:
                         database="github_web_db"
                     )
                     cursor = conn.cursor()
-                    cursor.execute("""
-                        SELECT * FROM attendance 
-                        WHERE employee_id = %s AND DATE(timestamp) = CURDATE()
-                    """, (label,))
-
+                    cursor.execute(
+                        "SELECT * FROM attendance WHERE employee_id=%s AND DATE(timestamp)=CURDATE()", (label,)
+                    )
                     if cursor.fetchone() is None:
                         cursor.execute("INSERT INTO attendance (employee_id) VALUES (%s)", (label,))
                         conn.commit()
                         print(f"✅ Giriş kaydedildi: {name}")
-                        kayitli_ids[label] = now
                     conn.close()
+                    kayitli_ids.add(label)
                 except Exception as e:
                     print(f"❌ Kayıt hatası: {e}")
         else:
