@@ -99,12 +99,30 @@
             background-color: #f8d7da;
             color: #721c24;
         }
+        .details {
+            display: none;
+            background: #fff;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 6px;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+        }
+        .user-row {
+            cursor: pointer;
+            font-weight: bold;
+        }
         @media (max-width: 1000px) {
             .panel {
                 width: 90%;
             }
         }
     </style>
+    <script>
+        function toggleDetails(id) {
+            var elem = document.getElementById('details-' + id);
+            elem.style.display = elem.style.display === 'none' ? 'block' : 'none';
+        }
+    </script>
 </head>
 <body>
 
@@ -121,24 +139,41 @@
     <div class="panel">
         <h2>
             Today's Attendance
-            <form action="/start_recognition" method="post" style="display: inline;">
-                <button type="submit" class="btn">Take Attendance ✅</button>
-            </form>
+    <div style="display: flex; gap: 10px;">
+        <form action="/start_recognition" method="post">
+            <button type="submit" class="btn">Take Attendance ✅</button>
+        </form>
+        <form action="/" method="get">
+            <button type="submit" class="btn" style="background-color: #ffaa00;">Refresh ♻️</button>
+        </form>
+    </div>
         </h2>
-        <table id="attendance-table">
-            <thead>
-                <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
-            </thead>
-            <tbody>
-                {% for att in attendances %}
-                <tr>
-                    <td>{{ loop.index }}</td>
-                    <td>{{ att[1] }}</td>
-                    <td>{{ att[0] }}</td>
-                    <td>{{ att[3] }}</td>
-                </tr>
-                {% endfor %}
-            </tbody>
+        <table>
+            <tr><th>#</th><th>Name</th><th>Show Details</th></tr>
+            {% for person in unique_attendees %}
+            <tr class="user-row" onclick="toggleDetails('{{ loop.index }}')">
+                <td>{{ loop.index }}</td>
+                <td>{{ person }}</td>
+                <td>Click to toggle</td>
+            </tr>
+            <tr>
+                <td colspan="3">
+                    <div class="details" id="details-{{ loop.index }}">
+                        <table>
+                            <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
+                            {% for att in attendances if att[1] == person %}
+                            <tr>
+                                <td>{{ loop.index }}</td>
+                                <td>{{ att[1] }}</td>
+                                <td>{{ att[0] }}</td>
+                                <td>{{ att[3] }}</td>
+                            </tr>
+                            {% endfor %}
+                        </table>
+                    </div>
+                </td>
+            </tr>
+            {% endfor %}
         </table>
     </div>
 
@@ -169,35 +204,6 @@
         </ul>
     </div>
 
-    <!-- ✅ Canlı yoklama yenileme JS kodu -->
-    <script>
-    function fetchAttendance() {
-        fetch('/get_attendance')
-        .then(response => response.json())
-        .then(data => {
-            const tbody = document.querySelector('#attendance-table tbody');
-            if (!tbody) return;
-
-            tbody.innerHTML = '';
-            data.forEach(row => {
-                const tr = document.createElement('tr');
-                tr.innerHTML = `
-                    <td>${row.sno}</td>
-                    <td>${row.name}</td>
-                    <td>${row.id}</td>
-                    <td>${row.time}</td>
-                `;
-                tbody.appendChild(tr);
-            });
-        });
-    }
-
-    // Sayfa yüklendiğinde ve her 5 saniyede bir yenile
-    window.onload = function() {
-        fetchAttendance();
-        setInterval(fetchAttendance, 5000);
-    };
-    </script>
-
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

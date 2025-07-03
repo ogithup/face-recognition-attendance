@@ -44,10 +44,14 @@ def index():
         """)
         attendance = cursor.fetchall()
         conn.close()
+
+        unique_attendees = list({att[1] for att in attendance})
+
     except Exception as e:
         print("❌ Veritabanı hatası:", e)
+        unique_attendees = []
 
-    return render_template('index.html', employees=employees, attendances=attendance, user_count=len(employees))
+    return render_template('index.html', employees=employees, attendances=attendance, unique_attendees=unique_attendees, user_count=len(employees))
 
 @app.route('/get_attendance')
 def get_attendance():
