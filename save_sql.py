@@ -15,7 +15,7 @@ sheet = wb.active
 try:
     conn = mysql.connector.connect(
         host="localhost",
-        user="root_user",
+        user="root",
         password="Root1234!",
         database="github_web_db"
     )

@@ -65,3 +65,6 @@ if __name__ == "__main__":
     else:
         name = sys.argv[1]
         capture_faces(name)
+
+
+    
