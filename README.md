@@ -1,119 +1,168 @@
-👤 Face Recognition Attendance System (Python + OpenCV + MySQL + Tkinter)
-A complete facial recognition-based attendance system using Python, OpenCV, MySQL, and Tkinter. Users are registered via webcam, trained using the LBPH algorithm, and recognized in real time. This version offers a robust Tkinter-based desktop interface, replacing the previously unstable Flask-based web UI.
+# 👤 Face Recognition Attendance System (Python + OpenCV + MySQL)
 
-🔄 Recent Updates (July 5 ,2025)
-✅ Real-time face recognition with attendance logging
+A complete facial recognition-based attendance system using **Python**, **OpenCV**, **MySQL**, and **Tkinter**. Users can be registered via webcam, trained with an LBPH model, and recognized in real time. A GUI built with Tkinter offers full control and visual feedback.
 
-✅ Tkinter GUI: no browser required
+---
 
-✅ Live user list with delete and attendance history
+## 🔄 Recent Updates (July 5, 2025)
 
-✅ Auto-refresh every 5 seconds
+* ✅ Tkinter-based stable GUI (replaced Flask due to async errors)
+* ✅ Live face recognition with attendance logging
+* ✅ Prevents multiple entries for the same person in one day
+* ✅ Excel-based user image log
+* ✅ LBPH model training and image classification
+* ✅ Separate `db_utils.py` for SQL logic
+* ✅ Centralized paths via `common_paths.py`
+* ✅ Attendance history with calendar date filtering
+* ✅ Export attendance to Excel
+* ✅ User deletion with full cleanup (DB + photo folder)
 
-✅ Single-click: Capture face + Save to Excel
+---
 
-✅ MySQL-based user and attendance database
+## 📁 File Structure
 
-✅ LBPH training from webcam images
-
-✅ Face image logging and Excel export
-
-✅ Unicode-safe image pathing
-
-✅ Error handling via message boxes
-
-🔁 Fixes & Transition from Flask
-🧩 Why Tkinter Instead of Flask?
-Previously, this system used a Flask-based web interface, but frequent issues emerged:
-
-❌ Flask server randomly crashed when used in multiple browser tabs
-
-❌ Threading and subprocess conflicts (e.g., launching OpenCV or model training) caused instability
-
-❌ Static files (index.html, script.js) were sometimes cached, leading to outdated UIs
-
-❌ Flash messages were unreliable on certain systems
-
-❌ Not portable across systems without configuring browsers, ports, etc.
-
-✅ Tkinter Advantages
-No browser or server required – runs as a standalone desktop GUI
-
-All face-related actions (capture, train, recognize) are bound to buttons
-
-SQL and file system operations are centralized
-
-GUI automatically refreshes every 5 seconds
-
-More stable and portable, especially on Windows environments
-
-📁 Project Structure
+```plaintext
 face-recognition-attendance/
-├── tkinterr.py                 # Tkinter GUI interface
-├── recognition.py         # Capture face images via webcam
-├── recognitionStep2.py    # Real-time recognition + attendance logging
-├── train.py               # LBPH model training
-├── save_sql.py            # Import from Excel to SQL
-├── excel.py               # Export face folders to Excel
-├── db_utils.py            # Check duplicates in DB
-├── common_paths.py        # Persistent folder/file paths
-├── faces_temp/            # Saved face images per person
-├── employees_temp.xlsx    # Face image Excel log
-├── trainer_safe.yml       # Trained LBPH model
-├── labels_map.txt         # Label-ID mapping
-✅ Features
-📸 Capture 50 face images per user
+├── tkinterr.py                 # Main GUI (Tkinter)
+├── recognition.py         # Webcam photo capture
+├── recognitionStep2.py    # Real-time face recognition & SQL logging
+├── train.py               # Train LBPH model using images
+├── save_sql.py            # Save Excel data to MySQL
+├── excel.py               # Create Excel from image folders
+├── common_paths.py        # Persistent path definitions
+├── db_utils.py            # Check for existing users in DB
+├── haarcascade_frontalface_default.xml
+├── faces/                 # Saved face images by person
+├── employees.xlsx         # Image log for Excel import
+└── README.md              # Project overview and usage guide
+```
 
-📁 Store images in faces_temp/<username>/
+---
 
-📊 Log image paths in Excel (employees_temp.xlsx)
+## ✅ Features
 
-🗃️ Import Excel data into MySQL (employees table)
+* 📸 Capture 50 face images per user via webcam
+* 📁 Store each user's images in a dedicated folder
+* 📊 Create an Excel file for every user added
+* 🗄️ Insert users into MySQL (`employees` table)
+* 🧐 Train a face recognition model (LBPH)
+* 🟢 Live face recognition and attendance logging
+* 🔄 Prevents duplicate entries per day
+* 📋 View real-time attendance grouped per user
+* 📅 Calendar-based filter for attendance per user
+* 📤 Export all attendance logs to Excel
+* 🗑️ Delete users (DB + image folder) from GUI
 
-🧠 Train LBPH model from captured faces
+---
 
-🔍 Real-time recognition and attendance registration
+## ▶️ How to Run the Tkinter-Based Attendance System
 
-🛡️ Prevent duplicate attendance per user per day
+This project is a **Tkinter-based facial recognition attendance system**. It requires Python, OpenCV, MySQL, and other dependencies to run smoothly.
 
-📋 View user list and their attendance history
+### ✅ 1. Install Required Libraries
 
-🗑️ Delete all data related to a user with one click
+```bash
+pip install opencv-python numpy mysql-connector-python openpyxl flask tkcalendar
+```
 
-🔁 GUI auto-refresh for real-time updates
+### ✅ 2. MySQL Configuration
 
-⚙️ Setup Instructions
-✅ Install required Python packages:
-pip install -r requirements.txt
+Create a database in MySQL:
 
-✅ Create MySQL database:
+```sql
 CREATE DATABASE github_web_db;
-✅ Update DB_CONFIG in app.py and db_utils.py to match your MySQL credentials.
+```
 
-✅ Launch the application:
+Then create the required tables:
 
+```sql
+USE github_web_db;
+
+CREATE TABLE employees (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(255) NOT NULL
+);
+
+CREATE TABLE faces (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT,
+    image_path TEXT,
+    FOREIGN KEY (employee_id) REFERENCES employees(id)
+);
+
+CREATE TABLE attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (employee_id) REFERENCES employees(id)
+);
+```
+
+Update your `DB_CONFIG` in `app.py` accordingly.
+
+### ✅ 3. Project Structure
+
+```
+face-recognition-attendance/
+├── tkinterr.py          # Main GUI (Tkinter)
+├── recognition.py       # Capture face images
+├── excel.py             # Export image paths to Excel
+├── save_sql.py          # Save user data to SQL
+├── train.py             # Train LBPH face recognizer
+├── recognitionStep2.py  # Real-time face recognition and logging
+├── db_utils.py          # Reusable DB functions
+├── common_paths.py      # Centralized paths
+├── haarcascade_frontalface_default.xml
+└── faces/               # Folder storing face images per user
+```
+
+### ✅ 4. Run the App
+
+#### ▶️ Option A: From Terminal
+
+```bash
+cd path/to/your/project
 python tkinterr.py
-🎯 Inside the app:
+```
 
-Add new users with face capture
+#### ▶️ Option B: From VS Code
 
-Save and train the model
+- Open the folder in **VS Code**
+- Right-click on `app.py` → `Run Python File in Terminal`
 
-Start real-time recognition
+### 💡 Example Workflow
 
-View and delete users and logs
+1. Enter name and click “Add New Person”
+2. System captures 50 images → saves to `/faces/<name>/`
+3. Click “Save System” → writes to MySQL + trains model
+4. Click “Start Recognition” → opens live cam, logs attendance
+5. Use “History” to see log per user
+6. Use “📅 Filter by Date” to search specific dates
+7. Export to Excel via “📤 Export Attendance to Excel”
 
-💡 Smart Attendance Logging
-✔️ Each person can only log once per day
+---
 
-✔️ Prevents multiple entries even if the face stays in view
+### 📌 Notes
 
-✔️ SQL lookup prevents duplication
+- **Do not use Turkish characters (ç, ğ, ü, ş, ı)** in names or folders — use only ASCII (e.g., `Oguz`, `Gunel`).
+-**Do not use space blank use user_name** like this.
+- You must have a **working webcam**.
+- Face images are stored under:
+```
+C:\FaceRecognitionApp\faces_temp
+```
 
-✔️ Face folder and Excel remain in sync
 
-❗ Notes & Limitations
-⚠️ Avoid Turkish special characters in folder or file names (e.g., ğ, ü, ş)
-➤ Use ASCII-only names like Oguz, Gunel, Cagla
+---
+### 🆘 Troubleshooting
 
-📸 Requires an accessible webcam and OpenCV-compatible environment
+- `No module named 'tkcalendar'` → Run: `pip install tkcalendar`
+- `ModuleNotFoundError: openpyxl` → Run: `pip install openpyxl`
+- `Can't connect to MySQL` → Check DB credentials and ensure MySQL, MySQL Wrokbench is running.
+
+---
+
+
+**Needs Fixes***
+- 🔧 **Flask Crash Issue**: The older version using `app.py` with Flask had stability issues on some systems, especially with thread handling or browser refresh. This GUI version uses `Tkinter` for improved reliability. The Flask version may still be used for web-based systems, but further improvements are required in that version of `app.py`.
+
