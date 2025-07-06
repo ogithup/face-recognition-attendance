@@ -1,3 +1,4 @@
+# ✅ recognitionStep2.py
 import cv2
 import numpy as np
 import mysql.connector
@@ -6,27 +7,23 @@ import os
 import shutil
 from common_paths import HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH, TRAINER_PATH
 
-# Model dosyası kontrolü
 if not os.path.exists(TRAINER_PATH):
     print(f"❌ Model dosyası bulunamadı: {TRAINER_PATH}")
     print("📌 Lütfen önce train.py dosyasını çalıştırarak modeli eğitin.")
     exit()
 
-# Haarcascade geçici dizine kopyalanmazsa sorun çıkar
 if not os.path.exists(HAAR_SAFE_PATH):
     shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
 
-# Haarcascade ve modeli yükle
 face_cascade = cv2.CascadeClassifier(HAAR_SAFE_PATH)
 if face_cascade.empty():
-    print(f"❌ Haarcascade yüklenemedi! Yol: {HAAR_SAFE_PATH}")
+    print(f"❌ Haarcascade yüklenemedi: {HAAR_SAFE_PATH}")
     exit()
 
 recognizer = cv2.face.LBPHFaceRecognizer_create()
 recognizer.read(TRAINER_PATH)
 print(f"✅ Model yüklendi: {TRAINER_PATH}")
 
-# Veritabanı bağlantısı
 try:
     conn = mysql.connector.connect(
         host="localhost",
@@ -42,7 +39,6 @@ except Exception as e:
     print(f"❌ Veritabanı hatası: {e}")
     exit()
 
-# Kamera başlat
 cap = cv2.VideoCapture(0)
 if not cap.isOpened():
     print("❌ Kamera açılamadı!")

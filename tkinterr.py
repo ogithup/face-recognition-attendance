@@ -3,14 +3,14 @@ from tkinter import messagebox, filedialog
 from tkcalendar import DateEntry
 import subprocess
 import os
-import sys
 import shutil
 import mysql.connector
 import openpyxl
-from datetime import datetime, date
+from datetime import datetime
 from common_paths import FACES_DIR, EXCEL_PATH, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
 from db_utils import is_person_in_db
 
+# Klasörler ve dosyalar kontrol
 os.makedirs(FACES_DIR, exist_ok=True)
 os.makedirs(os.path.dirname(EXCEL_PATH), exist_ok=True)
 if not os.path.exists(HAAR_SAFE_PATH):
@@ -46,11 +46,10 @@ def add_person():
         return
     try:
         subprocess.call(["python", "recognition.py", name])
-        subprocess.call(["python", "excel_to_sql.py"])
         messagebox.showinfo("Success", f"Face data for {name} collected and saved to Excel.")
         refresh_user_list()
     except Exception as e:
-        messagebox.showerror("Error", f"Failed to collect data or write to Excel.\n{e}")
+        messagebox.showerror("Error", f"Failed to collect data.\n{e}")
 
 def save_and_train():
     try:
@@ -77,19 +76,41 @@ def delete_user_by_name(name):
             messagebox.showinfo("Not Found", f"{name} not found in database.")
             conn.close()
             return
+
         for (emp_id,) in emp_ids:
             cursor.execute("DELETE FROM attendance WHERE employee_id = %s", (emp_id,))
             cursor.execute("DELETE FROM faces WHERE employee_id = %s", (emp_id,))
         cursor.execute("DELETE FROM employees WHERE name = %s", (name,))
         conn.commit()
         conn.close()
+
+        # Foto klasörünü sil
         user_folder = os.path.join(FACES_DIR, name)
         if os.path.exists(user_folder):
             shutil.rmtree(user_folder)
+
+        # Excel'den ilgili satırları da sil
+        if os.path.exists(EXCEL_PATH):
+            try:
+                wb = openpyxl.load_workbook(EXCEL_PATH)
+                sheet = wb.active
+                rows_to_delete = []
+                for row in range(2, sheet.max_row + 1):
+                    cell_value = sheet.cell(row=row, column=1).value
+                    if cell_value == name:
+                        rows_to_delete.append(row)
+                for index, row in enumerate(rows_to_delete):
+                    sheet.delete_rows(row - index)
+                wb.save(EXCEL_PATH)
+            except Exception as e:
+                print(f"⚠️ Excel temizleme hatası: {e}")
+
         messagebox.showinfo("Deleted", f"All records for {name} deleted.")
         refresh_user_list()
+
     except Exception as e:
         messagebox.showerror("Error", f"Error deleting user.\n{e}")
+
 
 def export_to_excel():
     try:
@@ -201,6 +222,7 @@ def auto_refresh():
     refresh_user_list()
     root.after(5000, auto_refresh)
 
+# UI Butonları
 tk.Button(root, text="👤 Add New Person", command=add_person, width=30).pack(pady=5)
 tk.Button(root, text="💾 Save System", command=save_and_train, width=30).pack(pady=5)
 tk.Button(root, text="🔍 Start Recognition", command=start_recognition, width=30).pack(pady=5)
@@ -209,8 +231,9 @@ tk.Button(root, text="📤 Export Attendance to Excel", command=export_to_excel,
 tk.Label(root, text="📋 Registered Users:", font=("Arial", 12, "bold"), bg="#f0f0f0").pack(pady=10)
 user_frame = tk.Frame(root, bg="#ffffff", relief="sunken", bd=1)
 user_frame.pack(fill="both", expand=True, padx=20, pady=5)
+
 refresh_user_list()
 auto_refresh()
-tk.Button(root, text="🔚 Exit", command=exit_app, width=30).pack(pady=10)
 
+tk.Button(root, text="🔚 Exit", command=exit_app, width=30).pack(pady=10)
 root.mainloop()

@@ -3,7 +3,6 @@ import mysql.connector
 import openpyxl
 import os
 from common_paths import EXCEL_PATH
-from db_utils import is_person_in_db
 
 if not os.path.exists(EXCEL_PATH):
     print(f"❌ Excel dosyası bulunamadı: {EXCEL_PATH}")
@@ -24,11 +23,15 @@ try:
     for row in sheet.iter_rows(min_row=2, values_only=True):
         name, photo_path = row
         if name and photo_path:
-            if not is_person_in_db(name.strip()):
-                sql = "INSERT INTO employees (name, photo_path) VALUES (%s, %s)"
-                cursor.execute(sql, (name.strip(), photo_path.strip()))
+            name = name.strip()
+            photo_path = photo_path.strip()
+
+            # Bu fotoğraf zaten kayıtlı mı?
+            cursor.execute("SELECT COUNT(*) FROM employees WHERE name = %s AND photo_path = %s", (name, photo_path))
+            if cursor.fetchone()[0] == 0:
+                cursor.execute("INSERT INTO employees (name, photo_path) VALUES (%s, %s)", (name, photo_path))
             else:
-                print(f"⚠️ {name.strip()} zaten kayıtlı. Atlandı.")
+                print(f"⚠️ Zaten kayıtlı: {name} - {photo_path}")
 
     conn.commit()
     print("✅ Excel verileri başarıyla SQL veritabanına aktarıldı.")
