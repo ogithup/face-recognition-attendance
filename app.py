@@ -13,7 +13,7 @@ app.secret_key = "face_app_secret_key"
 DB_CONFIG = {
     "host": "localhost",
     "user": "root",
-    "password": "Root1234!",
+    "password": "",
     "database": "github_web_db"
 }
 

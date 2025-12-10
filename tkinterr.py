@@ -19,7 +19,7 @@ if not os.path.exists(HAAR_SAFE_PATH):
 DB_CONFIG = {
     "host": "localhost",
     "user": "root",
-    "password": "Root1234!",
+    "password": "",
     "database": "github_web_db"
 }
 

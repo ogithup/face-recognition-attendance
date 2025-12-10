@@ -6,7 +6,7 @@ def is_person_in_db(name):
         conn = mysql.connector.connect(
             host="localhost",
             user="root",
-            password="Root1234!",
+            password="",
             database="github_web_db"
         )
         cursor = conn.cursor()
