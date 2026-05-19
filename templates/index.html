@@ -1,209 +1,452 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Face Recognition Panel Updated</title>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto&display=swap">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Recognition Attendance Panel</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
     <style>
+        :root {
+            --bg: #f4efe7;
+            --surface: rgba(255, 250, 245, 0.9);
+            --ink: #1c1917;
+            --muted: #57534e;
+            --accent: #0f766e;
+            --accent-strong: #134e4a;
+            --danger: #b91c1c;
+            --line: rgba(28, 25, 23, 0.1);
+            --shadow: 0 24px 60px rgba(28, 25, 23, 0.12);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
         body {
-            font-family: 'Roboto', sans-serif;
-            display: flex;
-            justify-content: space-around;
-            background: #f2f2f2;
-            padding: 30px;
-            flex-wrap: wrap;
+            margin: 0;
+            font-family: "Space Grotesk", sans-serif;
+            color: var(--ink);
+            background:
+                radial-gradient(circle at top left, rgba(15, 118, 110, 0.18), transparent 34%),
+                radial-gradient(circle at bottom right, rgba(234, 88, 12, 0.16), transparent 30%),
+                var(--bg);
+            min-height: 100vh;
         }
+
+        .page {
+            width: min(1180px, calc(100% - 32px));
+            margin: 0 auto;
+            padding: 28px 0 36px;
+        }
+
+        .hero {
+            margin-bottom: 22px;
+            padding: 24px;
+            border: 1px solid var(--line);
+            border-radius: 28px;
+            background: linear-gradient(135deg, rgba(255, 250, 245, 0.92), rgba(255, 255, 255, 0.7));
+            box-shadow: var(--shadow);
+        }
+
+        .hero h1 {
+            margin: 0 0 10px;
+            font-size: clamp(2rem, 5vw, 3.4rem);
+            line-height: 0.95;
+        }
+
+        .hero p {
+            margin: 0;
+            max-width: 720px;
+            color: var(--muted);
+            font-size: 1rem;
+        }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 14px;
+            margin: 20px 0 0;
+        }
+
+        .stat {
+            padding: 16px;
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.78);
+            border: 1px solid var(--line);
+        }
+
+        .stat strong {
+            display: block;
+            font-size: 1.9rem;
+        }
+
+        .layout {
+            display: grid;
+            grid-template-columns: 1.35fr 0.95fr;
+            gap: 20px;
+        }
+
         .panel {
-            background: #e6e6e6;
-            padding: 20px;
-            border-radius: 12px;
-            width: 45%;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-            margin-bottom: 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 24px;
+            padding: 22px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(8px);
         }
-        h2 {
-            background: #004d66;
-            color: white;
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 20px;
+
+        .panel h2 {
+            margin: 0 0 14px;
+            font-size: 1.2rem;
+        }
+
+        .toolbar {
             display: flex;
-            align-items: center;
-            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
         }
+
+        .attendance-list {
+            display: grid;
+            gap: 12px;
+        }
+
+        .attendance-card {
+            border: 1px solid var(--line);
+            border-radius: 18px;
+            background: rgba(255, 255, 255, 0.78);
+            overflow: hidden;
+        }
+
+        .attendance-toggle {
+            width: 100%;
+            display: grid;
+            grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto auto auto;
+            gap: 12px;
+            align-items: center;
+            padding: 16px 18px;
+            color: var(--ink);
+            background: transparent;
+            border: none;
+            border-radius: 0;
+            text-align: left;
+            cursor: pointer;
+        }
+
+        .attendance-toggle:hover {
+            background: rgba(15, 118, 110, 0.06);
+            transform: none;
+        }
+
+        .attendance-user strong {
+            display: block;
+            font-size: 1rem;
+        }
+
+        .attendance-user span,
+        .attendance-meta,
+        .attendance-arrow {
+            color: var(--muted);
+            font-size: 0.9rem;
+        }
+
+        .attendance-arrow {
+            font-size: 1.2rem;
+            transition: transform 0.18s ease;
+        }
+
+        .attendance-card.open .attendance-arrow {
+            transform: rotate(90deg);
+        }
+
+        .attendance-details {
+            display: none;
+            padding: 0 18px 16px;
+            border-top: 1px solid var(--line);
+        }
+
+        .attendance-card.open .attendance-details {
+            display: block;
+        }
+
         table {
             width: 100%;
             border-collapse: collapse;
-            border-radius: 6px;
-            overflow: hidden;
+            font-size: 0.94rem;
         }
+
         th, td {
-            padding: 10px;
-            text-align: center;
-            border-bottom: 1px solid #ccc;
+            padding: 12px 10px;
+            border-bottom: 1px solid var(--line);
+            text-align: left;
+            vertical-align: top;
         }
-        tr:hover {
-            background-color: #f0f8ff;
+
+        .details-table th,
+        .details-table td {
+            padding: 10px 8px;
+            font-size: 0.92rem;
         }
+
+        .emotion-pill {
+            display: inline-block;
+            padding: 6px 10px;
+            border-radius: 999px;
+            background: rgba(15, 118, 110, 0.12);
+            color: var(--accent-strong);
+            font-size: 0.88rem;
+            font-weight: 700;
+        }
+
         input, button {
-            padding: 10px;
-            margin: 10px 0;
             width: 100%;
-            border-radius: 6px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            padding: 12px 14px;
+            font: inherit;
         }
+
         input {
-            border: 1px solid #ccc;
+            background: rgba(255, 255, 255, 0.92);
         }
-        .btn {
-            background: #004d66;
-            color: white;
-            border: none;
-            font-weight: bold;
-            transition: all 0.3s ease;
-        }
-        .btn:hover {
-            background-color: #007a99;
-            transform: scale(1.02);
-        }
-        .delete-btn {
-            background-color: crimson;
-            padding: 4px 10px;
-            border: none;
-            color: white;
-            border-radius: 6px;
+
+        button {
             cursor: pointer;
-            font-size: 14px;
-            margin-left: 10px;
-            transition: all 0.3s ease;
+            transition: transform 0.18s ease, background 0.18s ease;
+            background: var(--accent);
+            color: white;
+            font-weight: 700;
+            border: none;
         }
-        .delete-btn:hover {
-            background-color: darkred;
-            transform: scale(1.05);
+
+        button:hover {
+            transform: translateY(-1px);
+            background: var(--accent-strong);
         }
-        .flash-message {
-            width: 90%;
-            margin: 10px auto;
-            padding: 10px 15px;
-            border-radius: 6px;
-            font-weight: bold;
+
+        .secondary {
+            background: #d97706;
         }
-        .flash-success {
-            background-color: #d4edda;
-            color: #155724;
+
+        .danger {
+            background: var(--danger);
         }
-        .flash-warning {
-            background-color: #fff3cd;
-            color: #856404;
+
+        .stack {
+            display: grid;
+            gap: 12px;
         }
-        .flash-error {
-            background-color: #f8d7da;
-            color: #721c24;
+
+        .flash-list {
+            display: grid;
+            gap: 10px;
+            margin-bottom: 16px;
         }
-        .details {
-            display: none;
-            background: #fff;
-            margin-top: 10px;
-            padding: 10px;
-            border-radius: 6px;
-            box-shadow: inset 0 0 5px rgba(0,0,0,0.1);
+
+        .flash {
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.85);
         }
-        .user-row {
-            cursor: pointer;
-            font-weight: bold;
+
+        .flash.success {
+            border-color: rgba(15, 118, 110, 0.25);
         }
-        @media (max-width: 1000px) {
-            .panel {
-                width: 90%;
+
+        .flash.warning {
+            border-color: rgba(217, 119, 6, 0.25);
+        }
+
+        .flash.error {
+            border-color: rgba(185, 28, 28, 0.25);
+        }
+
+        .user-list {
+            display: grid;
+            gap: 10px;
+            margin-top: 14px;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 16px;
+            border: 1px solid var(--line);
+            background: rgba(255, 255, 255, 0.75);
+        }
+
+        .muted {
+            color: var(--muted);
+        }
+
+        @media (max-width: 920px) {
+            .layout {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .attendance-toggle {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+
+            .attendance-arrow {
+                justify-self: end;
             }
         }
     </style>
     <script>
-        function toggleDetails(id) {
-            var elem = document.getElementById('details-' + id);
-            elem.style.display = elem.style.display === 'none' ? 'block' : 'none';
+        function toggleAttendanceDetails(id) {
+            const card = document.getElementById(id);
+            if (card) {
+                card.classList.toggle("open");
+            }
         }
     </script>
 </head>
 <body>
+    <div class="page">
+        <section class="hero">
+            <h1>Yuz Tanima ve Duygu Analizi</h1>
+            <p>Mevcut attendance akisi korunur. Canli tanima ekraninda duygu etiketi ve skor gorunur, ilk tanimada attendance kaydina yazilir.</p>
+            <div class="stats">
+                <div class="stat">
+                    <span class="muted">Kayitli kullanici</span>
+                    <strong>{{ user_count }}</strong>
+                </div>
+                <div class="stat">
+                    <span class="muted">Bugunku attendance</span>
+                    <strong>{{ today_attendance_count }}</strong>
+                </div>
+            </div>
+        </section>
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="flash-message flash-{{ category }}">
-            {{ message }}
-          </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-list">
+                    {% for category, message in messages %}
+                        <div class="flash {{ category }}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
 
-    <div class="panel">
-        <h2>
-            Today's Attendance
-    <div style="display: flex; gap: 10px;">
-        <form action="/start_recognition" method="post">
-            <button type="submit" class="btn">Take Attendance ✅</button>
-        </form>
-        <form action="/" method="get">
-            <button type="submit" class="btn" style="background-color: #ffaa00;">Refresh ♻️</button>
-        </form>
+        <div class="layout">
+            <section class="panel">
+                <h2>Attendance Kayitlari</h2>
+                <div class="toolbar">
+                    <form action="/start_recognition" method="post">
+                        <button type="submit">Canli Tanimayi Baslat</button>
+                    </form>
+                    <form action="/" method="get">
+                        <button type="submit" class="secondary">Paneli Yenile</button>
+                    </form>
+                </div>
+
+                <div class="attendance-list">
+                    {% for group in attendance_groups %}
+                        <article class="attendance-card" id="attendance-card-{{ group.employee_id }}">
+                            <button
+                                type="button"
+                                class="attendance-toggle"
+                                onclick="toggleAttendanceDetails('attendance-card-{{ group.employee_id }}')"
+                            >
+                                <div class="attendance-user">
+                                    <strong>{{ group.name }}</strong>
+                                    <span>{{ group.records|length }} kayit</span>
+                                </div>
+                                <div class="attendance-meta">{{ group.latest_timestamp }}</div>
+                                <div>
+                                    {% if group.latest_emotion_label %}
+                                        <span class="emotion-pill">{{ group.latest_emotion_label }}</span>
+                                    {% else %}
+                                        <span class="muted">Duygu yok</span>
+                                    {% endif %}
+                                </div>
+                                <div class="attendance-meta">
+                                    {% if group.latest_emotion_score is not none %}
+                                        {{ '%.1f'|format(group.latest_emotion_score * 100) }}%
+                                    {% else %}
+                                        Yok
+                                    {% endif %}
+                                </div>
+                                <div class="attendance-arrow">›</div>
+                            </button>
+
+                            <div class="attendance-details">
+                                <table class="details-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Zaman</th>
+                                            <th>Duygu</th>
+                                            <th>Skor</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {% for record in group.records %}
+                                            <tr>
+                                                <td>{{ record.timestamp }}</td>
+                                                <td>
+                                                    {% if record.emotion_label %}
+                                                        <span class="emotion-pill">{{ record.emotion_label }}</span>
+                                                    {% else %}
+                                                        <span class="muted">Yok</span>
+                                                    {% endif %}
+                                                </td>
+                                                <td>
+                                                    {% if record.emotion_score is not none %}
+                                                        {{ '%.1f'|format(record.emotion_score * 100) }}%
+                                                    {% else %}
+                                                        <span class="muted">Yok</span>
+                                                    {% endif %}
+                                                </td>
+                                            </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </article>
+                    {% else %}
+                        <div class="user-item muted">Henuz attendance kaydi yok.</div>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section class="panel">
+                <h2>Kullanici Yonetimi</h2>
+                <div class="stack">
+                    <form action="/add_person" method="post" class="stack">
+                        <input type="text" name="name" placeholder="Yeni kullanici adi" required>
+                        <button type="submit">Yeni Kisi Ekle</button>
+                    </form>
+                    <form action="/save_to_sql" method="post">
+                        <button type="submit">SQL'e Kaydet ve Modeli Egit</button>
+                    </form>
+                </div>
+
+                <div class="user-list">
+                    {% for name in employees %}
+                        <div class="user-item">
+                            <strong>{{ name }}</strong>
+                            <form action="/delete_user" method="post" onsubmit="return confirm('Bu kullaniciyi silmek istiyor musunuz?');">
+                                <input type="hidden" name="name" value="{{ name }}">
+                                <button type="submit" class="danger">Sil</button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <div class="user-item muted">Kayitli kullanici yok.</div>
+                    {% endfor %}
+                </div>
+            </section>
+        </div>
     </div>
-        </h2>
-        <table>
-            <tr><th>#</th><th>Name</th><th>Show Details</th></tr>
-            {% for person in unique_attendees %}
-            <tr class="user-row" onclick="toggleDetails('{{ loop.index }}')">
-                <td>{{ loop.index }}</td>
-                <td>{{ person }}</td>
-                <td>Click to toggle</td>
-            </tr>
-            <tr>
-                <td colspan="3">
-                    <div class="details" id="details-{{ loop.index }}">
-                        <table>
-                            <tr><th>S No</th><th>Name</th><th>ID</th><th>Time</th></tr>
-                            {% for att in attendances if att[1] == person %}
-                            <tr>
-                                <td>{{ loop.index }}</td>
-                                <td>{{ att[1] }}</td>
-                                <td>{{ att[0] }}</td>
-                                <td>{{ att[3] }}</td>
-                            </tr>
-                            {% endfor %}
-                        </table>
-                    </div>
-                </td>
-            </tr>
-            {% endfor %}
-        </table>
-    </div>
-
-    <div class="panel">
-        <h2>Add New User 👤</h2>
-        <form action="/add_person" method="post">
-            <input type="text" name="name" placeholder="Enter New User Name*" required>
-            <button type="submit" class="btn">Add New User</button>
-        </form>
-
-        <form action="/save_to_sql" method="post">
-            <button type="submit" class="btn">Save System and Train 📚</button>
-        </form>
-
-        <p><b>Total Registered Users:</b> {{ user_count }}</p>
-
-        <h3>👥 User List:</h3>
-        <ul>
-            {% for name in employees %}
-            <li>
-                {{ name }}
-                <form action="/delete_user" method="post" style="display:inline;" onsubmit="return confirm('‘{{ name }}’ adlı kullanıcıyı silmek istiyor musunuz?')">
-                    <input type="hidden" name="name" value="{{ name }}">
-                    <button type="submit" class="delete-btn">Delete User 🗑️</button>
-                </form>
-            </li>
-            {% endfor %}
-        </ul>
-    </div>
-
-    <script src="{{ url_for('static', filename='script.js') }}"></script>
 </body>
 </html>

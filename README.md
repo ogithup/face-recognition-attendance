@@ -1,155 +1,98 @@
-# 👤 Face Recognition Attendance System (Python + OpenCV + MySQL)
+# Face Recognition Attendance with Emotion Analysis
 
-A complete facial recognition-based attendance system using **Python**, **OpenCV**, **MySQL**, and **Tkinter/Flask**. Users can be registered via webcam, trained with an LBPH model, and recognized in real time. Both **GUI (Tkinter)** and **web interface (Flask)** versions are supported.
+Python tabanli bu proje, webcam ile yuz kaydi alir, LBPH modeli ile kisi tanir, attendance kaydeder ve canli akista duygu etiketi ile skorunu gosterir.
 
----
+## Guncel yapi
 
-## 🔄 Recent Updates (July 6, 2025)
-
-* ✅ Tkinter and Flask GUI support (interchangeable)
-* ✅ `excel_to_sql.py` REMOVED — image logging now integrated into `recognition.py`
-* ✅ Rewritten `train.py`: faster, cleaner training with SQL-based face data
-* ✅ Auto-clean of deleted users (DB + Excel + face folder + trainer model)
-* ✅ Excel regenerated every new user session (from remaining image folders)
-* ✅ Prevents multiple attendance logs per person per day
-* ✅ Popen-enabled `recognitionStep2.py` avoids UI freeze in Flask
-
----
-
-## 📁 File Structure
-
-```plaintext
+```text
 face-recognition-attendance/
-├── tkinterr.py             # Tkinter GUI interface
-├── app.py                  # Flask web interface
-├── recognition.py          # Capture face images and update Excel
-├── train.py                # Train LBPH face recognizer from DB
-├── save_sql.py             # Save user+photo path to MySQL from Excel
-├── recognitionStep2.py     # Real-time face recognition and attendance logging
-├── db_utils.py             # Reusable DB helper functions
-├── common_paths.py         # Path configs (Excel, faces, trainer, etc.)
-├── haarcascade_frontalface_default.xml
-├── faces_temp/             # Folder storing 50 images per user
-├── employees_temp.xlsx     # Auto-generated Excel log
-└── README.md
+|-- app.py
+|-- tkinterr.py
+|-- recognition.py
+|-- recognitionStep2.py
+|-- save_sql.py
+|-- train.py
+|-- face_attendance/
+|   |-- config.py
+|   |-- database.py
+|   `-- services/
+|       |-- capture.py
+|       |-- emotion.py
+|       |-- live_recognition.py
+|       |-- sql_sync.py
+|       `-- trainer.py
+|-- templates/
+|   `-- index.html
+|-- schema.sql
+|-- requirements.txt
+`-- storage/
+```
 
-✅ Features
-📸 Capture 50 face images per user via webcam
-📁 Images stored in folders named after the user
-📄 Excel log automatically created and maintained
-🗄️ SQL tables for employees, faces, and attendance
-🧠 LBPH-based model training (trainer_safe.yml)
-📷 Live face recognition (with per-day duplicate prevention)
-📊 Attendance history per user with calendar-based filter
-📤 Export attendance logs to Excel
-🗑️ Deletion: removes user from DB + Excel + image folder + model
+## Ozellikler
 
-▶️ Installation and Setup
-✅ 1. Install Required Libraries
-bash
-pip install opencv-python numpy mysql-connector-python openpyxl flask tkcalendar pillow
+- Webcam ile kisi basi 50 yuz gorseli toplar.
+- Excel kaydini SQL veritabanina senkronize eder.
+- `opencv-contrib-python` ile LBPH model egitimi yapar.
+- Canli tanimada kisiyi bulur, attendance yazar, duygu etiketi ve skorunu gosterir.
+- Attendance tablosuna `emotion_label` ve `emotion_score` alanlarini kaydeder.
+- Flask ve Tkinter arayuzleri ayni servis katmanini kullanir.
 
-✅ 2. MySQL Configuration
-Create database and tables:
-sql
--- Create database
-CREATE DATABASE IF NOT EXISTS github_web_db;
-USE github_web_db;
+## Kurulum
 
--- 2. employees table
-CREATE TABLE IF NOT EXISTS employees (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100) NOT NULL,
-    department VARCHAR(100),
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    photo_path TEXT
-);
+```bash
+pip install -r requirements.txt
+```
 
--- 3. attendance table
-CREATE TABLE IF NOT EXISTS attendance (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    employee_id INT NOT NULL,
-    timestamp TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    status ENUM('IN', 'OUT') DEFAULT 'IN',
-    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
-);
+Gerekli temel paketler:
 
--- 4. faces table
-CREATE TABLE IF NOT EXISTS faces (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    employee_id INT NOT NULL,
-    encoding LONGTEXT NOT NULL,
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
-);
+- `opencv-contrib-python`
+- `flask`
+- `mysql-connector-python`
+- `openpyxl`
+- `pillow`
+- `tkcalendar`
+- `fer`
 
-▶️ Run the App
-Option A — 🖥️ Tkinter GUI:
-C:\Users\"your_user_name"> cd C:\Users\"your_username"\Documents\GitHub\face-recognition-attendance
-python tkinter.py
+## Veritabani
 
-Option B — 🌐 Flask Web Interface:
-C:\Users\"your_user_name"> cd C:\Users\"your_username"\Documents\GitHub\face-recognition-attendance
+Varsayilan veritabani ayarlari:
+
+- Host: `localhost`
+- User: `root`
+- Password: ``
+- Database: `github_web_db`
+
+Isterseniz ortam degiskenleri ile degistirebilirsiniz:
+
+- `FACE_APP_DB_HOST`
+- `FACE_APP_DB_USER`
+- `FACE_APP_DB_PASSWORD`
+- `FACE_APP_DB_NAME`
+
+Uygulama acilisinda `schema.sql` otomatik uygulanir. Mevcut `attendance` tablosunda eksikse `emotion_label` ve `emotion_score` kolonlari da eklenir.
+
+## Calistirma
+
+Flask paneli:
+
+```bash
 python app.py
-# Then open http://127.0.0.1:5000 in browser
+```
 
-💼 Workflow Summary
-Add User
-recognition.py runs and captures 50 face images
+Tkinter masaustu arayuzu:
 
-Creates folder faces_temp/<name>/
-Logs paths to employees_temp.xlsx
+```bash
+python tkinterr.py
+```
 
-Save System
-Runs save_sql.py → stores Excel data to MySQL
-Runs train.py → model trained with current DB photos
+Canli tanima:
 
-Start Recognition
-recognitionStep2.py runs and logs attendance live
+```bash
+python recognitionStep2.py
+```
 
-Delete User
-From GUI/Web: Deletes from SQL, Excel, face folder
-Runs train.py to update model automatically
+## Notlar
 
-Export Attendance
-Generates full Excel export of all attendance data
-
-🔥 Flask Notes
-app.py uses subprocess.Popen() to run scripts safely.
-Trainer model updates immediately after user deletion.
-All paths and database configs are centralized in common_paths.py and db_utils.py.
-Excel and image folders are always in sync.
-
-⚠️ Important Tips
-❌ Avoid Turkish/special characters: Use Oguz, not Oğuz
-❌ No spaces in names: Use ali_kaya instead of Ali Kaya
-✅ Webcam must be accessible
-✅ Excel and image folders are regenerated for consistency
-
-🛠️ Known Issues & Fixes
-| Issue                    | Fix                                      |
-| ------------------------ | ---------------------------------------- |
-| `tkcalendar` not found   | `pip install tkcalendar`                 |
-| `openpyxl` error         | `pip install openpyxl`                   |
-| MySQL connection refused | Check credentials / restart MySQL server |
-| Flask auto-reload issues | Flask `debug=False`, use `Popen()`       |
-
-👨‍💻 Developer
-👤 Oğuz Aladağ
-🎓 Information Systems Engineering
-📫 oguz_aladag06@hotmail.com
-🌐 GitHub: @ogithup
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+- `cv2.face` kullanimindan dolayi `opencv-python` yerine `opencv-contrib-python` gerekir.
+- `fer` kutuphanesi kurulu degilse sistem yuz tanimaya devam eder, sadece duygu etiketi uretilmez.
+- Uretilen gecici veriler repo icindeki `storage/` klasorune yazilir.

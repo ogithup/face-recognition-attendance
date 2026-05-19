@@ -1,6 +1,8 @@
-opencv-python
-numpy
-mysql-connector-python
 flask
+mysql-connector-python
+numpy
+opencv-contrib-python
 openpyxl
-
+pillow
+tkcalendar
+fer

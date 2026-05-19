@@ -1,154 +1,205 @@
-# ✅ app.py (stabil, Popen destekli)
-from flask import Flask, render_template, request, redirect, flash
-import subprocess
-import os
+from __future__ import annotations
+
 import shutil
-import mysql.connector
-from common_paths import FACES_DIR, EXCEL_PATH, TRAINER_PATH
-from db_utils import is_person_in_db
+import subprocess
+import sys
+
+import openpyxl
+from flask import Flask, flash, redirect, render_template, request
+
+from face_attendance.config import EXCEL_PATH, FACES_DIR, get_active_excel_path
+from face_attendance.database import ensure_database_schema, get_connection, person_exists
 
 app = Flask(__name__)
 app.secret_key = "face_app_secret_key"
+_SCHEMA_READY = False
 
-DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "",
-    "database": "github_web_db"
-}
+
+def run_project_command(*args: str, background: bool = False):
+    command = [sys.executable, *args]
+    if background:
+        return subprocess.Popen(command)
+    return subprocess.run(command, check=True, capture_output=True, text=True)
+
+
+@app.before_request
+def bootstrap_database():
+    global _SCHEMA_READY
+    if not _SCHEMA_READY:
+        ensure_database_schema()
+        _SCHEMA_READY = True
+
 
 @app.route("/")
 def index():
     employees = []
-    try:
-        conn = mysql.connector.connect(**DB_CONFIG)
-        cursor = conn.cursor()
-        cursor.execute("SELECT DISTINCT name FROM employees")
-        employees = sorted(set(row[0] for row in cursor.fetchall()))
-        conn.close()
-    except Exception as e:
-        flash(f"❌ Veritabanı hatası: {e}", "error")
-
     attendances = []
-    unique_attendees = set()
+    attendance_groups = []
+    conn = None
+    cursor = None
+
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT attendance.id, employees.name, employees.id, attendance.timestamp
+        cursor.execute("SELECT DISTINCT name FROM employees ORDER BY name")
+        employees = [row[0] for row in cursor.fetchall()]
+
+        cursor.execute(
+            """
+            SELECT attendance.id, employees.name, employees.id, attendance.timestamp,
+                   attendance.emotion_label, attendance.emotion_score
             FROM attendance
             JOIN employees ON attendance.employee_id = employees.id
             ORDER BY attendance.timestamp DESC
-        """)
+            """
+        )
         attendances = cursor.fetchall()
-        conn.close()
-        unique_attendees = list(set([att[1] for att in attendances]))
-    except Exception as e:
-        flash(f"⚠️ Katılım verileri alınamadı: {e}", "warning")
+    except Exception as exc:
+        flash(f"Veritabani verileri alinamadi: {exc}", "error")
+    finally:
+        try:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+        except Exception:
+            pass
 
-    return render_template("index.html",
-                           employees=employees,
-                           user_count=len(employees),
-                           attendances=attendances,
-                           unique_attendees=unique_attendees)
+    grouped = {}
+    for attendance_id, employee_name, employee_id, timestamp, emotion_label, emotion_score in attendances:
+        key = employee_name
+        if key not in grouped:
+            grouped[key] = {
+                "employee_id": employee_id,
+                "name": employee_name,
+                "latest_timestamp": timestamp,
+                "latest_emotion_label": emotion_label,
+                "latest_emotion_score": emotion_score,
+                "records": [],
+            }
+
+        grouped[key]["records"].append(
+            {
+                "attendance_id": attendance_id,
+                "timestamp": timestamp,
+                "emotion_label": emotion_label,
+                "emotion_score": emotion_score,
+            }
+        )
+
+    for group in grouped.values():
+        group["records"].sort(key=lambda item: item["timestamp"], reverse=True)
+        latest_record = group["records"][0]
+        group["latest_timestamp"] = latest_record["timestamp"]
+        group["latest_emotion_label"] = latest_record["emotion_label"]
+        group["latest_emotion_score"] = latest_record["emotion_score"]
+
+    attendance_groups = sorted(
+        grouped.values(),
+        key=lambda item: item["latest_timestamp"],
+        reverse=True,
+    )
+
+    return render_template(
+        "index.html",
+        employees=employees,
+        user_count=len(employees),
+        attendance_groups=attendance_groups,
+        today_attendance_count=len(attendance_groups),
+    )
+
 
 @app.route("/add_person", methods=["POST"])
 def add_person():
-    name = request.form.get("name")
+    name = (request.form.get("name") or "").strip()
     if not name:
-        flash("❌ Kullanıcı adı boş olamaz.", "error")
+        flash("Kullanici adi bos olamaz.", "error")
         return redirect("/")
 
-    if is_person_in_db(name):
-        flash(f"⚠️ '{name}' zaten sistemde kayıtlı.", "warning")
+    if person_exists(name):
+        flash(f"'{name}' zaten sistemde kayitli.", "warning")
         return redirect("/")
 
     try:
-        subprocess.run(["python", "recognition.py", name], check=True)
-        flash(f"✅ '{name}' başarıyla eklendi. Şimdi veritabanına kaydedebilirsin.", "success")
-    except subprocess.CalledProcessError as e:
-        flash(f"❌ Yüz verisi alınırken hata oluştu: {e}", "error")
+        run_project_command("recognition.py", name)
+        flash(f"'{name}' icin yuz verisi toplandi.", "success")
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        flash(f"Yuz verisi alinirken hata olustu: {detail}", "error")
 
     return redirect("/")
+
 
 @app.route("/save_to_sql", methods=["POST"])
 def save_to_sql():
-    if not os.path.exists(EXCEL_PATH):
-        flash("❌ Excel dosyası bulunamadı. Önce kişi ekleyin.", "error")
-        return redirect("/")
-
     try:
-        subprocess.run(["python", "save_sql.py"], check=True)
-        flash("✅ Veriler başarıyla SQL'e aktarıldı.", "success")
-    except subprocess.CalledProcessError as e:
-        flash(f"❌ SQL aktarımında hata oluştu: {e}", "error")
-
-    try:
-        subprocess.run(["python", "train.py"], check=True)
-        flash("✅ Yüz tanıma modeli başarıyla eğitildi.", "success")
-    except subprocess.CalledProcessError as e:
-        flash(f"❌ Model eğitimi sırasında hata oluştu: {e}", "error")
+        sync_result = run_project_command("save_sql.py")
+        train_result = run_project_command("train.py")
+        flash(sync_result.stdout.strip() or "Veriler SQL'e aktarildi.", "success")
+        flash(train_result.stdout.strip() or "Model egitildi.", "success")
+    except subprocess.CalledProcessError as exc:
+        detail = exc.stderr or exc.stdout or str(exc)
+        flash(f"Kayit veya egitim sirasinda hata olustu: {detail}", "error")
 
     return redirect("/")
+
 
 @app.route("/start_recognition", methods=["POST"])
 def start_recognition():
     try:
-        # ⚠️ Popen sayesinde Flask donmaz
-        subprocess.Popen(["python", "recognitionStep2.py"])
-        flash("📷 Yüz tanıma başlatıldı. Yeni pencerede açıldı.", "success")
-    except Exception as e:
-        flash(f"❌ Yüz tanıma başlatılamadı: {e}", "error")
+        run_project_command("recognitionStep2.py", background=True)
+        flash("Yuz tanima ve duygu analizi baslatildi.", "success")
+    except Exception as exc:
+        flash(f"Canli tanima baslatilamadi: {exc}", "error")
     return redirect("/")
+
 
 @app.route("/delete_user", methods=["POST"])
 def delete_user():
-    name = request.form.get("name")
+    name = (request.form.get("name") or "").strip()
+    if not name:
+        flash("Silinecek kullanici adi bos olamaz.", "error")
+        return redirect("/")
+
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor()
-
-        # İlgili tüm employee_id'leri al ve sil
         cursor.execute("SELECT id FROM employees WHERE name = %s", (name,))
-        ids = [row[0] for row in cursor.fetchall()]
+        employee_ids = [row[0] for row in cursor.fetchall()]
 
-        for emp_id in ids:
-            cursor.execute("DELETE FROM faces WHERE employee_id = %s", (emp_id,))
-            cursor.execute("DELETE FROM attendance WHERE employee_id = %s", (emp_id,))
-            cursor.execute("DELETE FROM employees WHERE id = %s", (emp_id,))
+        for employee_id in employee_ids:
+            cursor.execute("DELETE FROM faces WHERE employee_id = %s", (employee_id,))
+            cursor.execute("DELETE FROM attendance WHERE employee_id = %s", (employee_id,))
+            cursor.execute("DELETE FROM employees WHERE id = %s", (employee_id,))
 
         conn.commit()
+        cursor.close()
         conn.close()
 
-        # 📂 Fotoğraf klasörünü sil
-        person_folder = os.path.join(FACES_DIR, name)
-        if os.path.exists(person_folder):
+        person_folder = FACES_DIR / name
+        if person_folder.exists():
             shutil.rmtree(person_folder)
 
-        # 📄 Excel'den ilgili kullanıcı satırlarını sil
-        if os.path.exists(EXCEL_PATH):
-            import openpyxl
-            wb = openpyxl.load_workbook(EXCEL_PATH)
-            sheet = wb.active
-            rows_to_delete = []
+        excel_path = get_active_excel_path()
+        if excel_path.exists():
+            workbook = openpyxl.load_workbook(excel_path)
+            sheet = workbook.active
+            rows_to_delete = [
+                row_index
+                for row_index in range(2, sheet.max_row + 1)
+                if sheet.cell(row=row_index, column=1).value == name
+            ]
+            for offset, row_index in enumerate(rows_to_delete):
+                sheet.delete_rows(row_index - offset)
+            workbook.save(excel_path)
 
-            for row in range(2, sheet.max_row + 1):
-                if sheet.cell(row=row, column=1).value == name:
-                    rows_to_delete.append(row)
-
-            for i, row in enumerate(rows_to_delete):
-                sheet.delete_rows(row - i)
-
-            wb.save(EXCEL_PATH)
-
-        flash(f"🗑️ '{name}' adlı kullanıcı ve tüm verileri silindi.", "success")
-
-    except Exception as e:
-        flash(f"❌ Silme işlemi başarısız: {e}", "error")
+        flash(f"'{name}' kullanicisi ve bagli verileri silindi.", "success")
+    except Exception as exc:
+        flash(f"Silme islemi basarisiz: {exc}", "error")
 
     return redirect("/")
 
 
 if __name__ == "__main__":
-    # debug=False yapıldı, çünkü debug=True fazla yeniden başlatır
+    ensure_database_schema()
     app.run(debug=False)

@@ -1,239 +1,296 @@
-import tkinter as tk
-from tkinter import messagebox, filedialog
-from tkcalendar import DateEntry
-import subprocess
-import os
+from __future__ import annotations
+
 import shutil
-import mysql.connector
-import openpyxl
+import subprocess
+import sys
+import tkinter as tk
 from datetime import datetime
-from common_paths import FACES_DIR, EXCEL_PATH, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH
-from db_utils import is_person_in_db
+from tkinter import filedialog, messagebox
 
-# Klasörler ve dosyalar kontrol
-os.makedirs(FACES_DIR, exist_ok=True)
-os.makedirs(os.path.dirname(EXCEL_PATH), exist_ok=True)
-if not os.path.exists(HAAR_SAFE_PATH):
-    shutil.copyfile(HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH)
+import openpyxl
+from tkcalendar import DateEntry
 
-DB_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "",
-    "database": "github_web_db"
-}
+from face_attendance.config import EXCEL_PATH, FACES_DIR, get_active_excel_path
+from face_attendance.database import ensure_database_schema, get_connection, person_exists
+
+ensure_database_schema()
 
 root = tk.Tk()
 root.title("Face Recognition Attendance System")
-root.geometry("600x700")
-root.configure(bg="#f0f0f0")
+root.geometry("700x760")
+root.configure(bg="#f5f7fa")
 
-total_users_label = tk.Label(root, text="", font=("Arial", 10, "bold"), bg="#f0f0f0")
-total_users_label.pack(pady=2)
+total_users_label = tk.Label(root, text="", font=("Arial", 10, "bold"), bg="#f5f7fa")
+total_users_label.pack(pady=4)
 
-name_label = tk.Label(root, text="New Person Name:", font=("Arial", 12), bg="#f0f0f0")
+name_label = tk.Label(root, text="Yeni Kisi Adi:", font=("Arial", 12), bg="#f5f7fa")
 name_label.pack(pady=5)
-name_entry = tk.Entry(root, width=30)
+name_entry = tk.Entry(root, width=32)
 name_entry.pack(pady=5)
+
+
+def run_project_command(*args: str, background: bool = False):
+    command = [sys.executable, *args]
+    if background:
+        return subprocess.Popen(command)
+    return subprocess.run(command, check=True, capture_output=True, text=True)
+
 
 def add_person():
     name = name_entry.get().strip()
     if not name:
-        messagebox.showwarning("Warning", "Please enter a name.")
+        messagebox.showwarning("Uyari", "Lutfen bir isim girin.")
         return
-    if is_person_in_db(name):
-        messagebox.showinfo("Already Exists", f"{name} is already registered.")
+    if person_exists(name):
+        messagebox.showinfo("Kayitli", f"{name} zaten sistemde kayitli.")
         return
     try:
-        subprocess.call(["python", "recognition.py", name])
-        messagebox.showinfo("Success", f"Face data for {name} collected and saved to Excel.")
+        run_project_command("recognition.py", name)
+        messagebox.showinfo("Basarili", f"{name} icin yuz verisi toplandi.")
         refresh_user_list()
-    except Exception as e:
-        messagebox.showerror("Error", f"Failed to collect data.\n{e}")
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        messagebox.showerror("Hata", f"Veri toplama basarisiz.\n{detail}")
+
 
 def save_and_train():
     try:
-        subprocess.call(["python", "save_sql.py"])
-        subprocess.call(["python", "train.py"])
-        messagebox.showinfo("Success", "Data saved to SQL and model trained.")
-    except Exception as e:
-        messagebox.showerror("Error", f"Save or training error.\n{e}")
+        run_project_command("save_sql.py")
+        run_project_command("train.py")
+        messagebox.showinfo("Basarili", "Veriler SQL'e kaydedildi ve model egitildi.")
+    except subprocess.CalledProcessError as exc:
+        detail = (exc.stderr or exc.stdout or str(exc)).strip()
+        messagebox.showerror("Hata", f"Kayit veya egitim hatasi.\n{detail}")
+
 
 def start_recognition():
     try:
-        subprocess.Popen(["python", "recognitionStep2.py"])
-        messagebox.showinfo("Started", "Face recognition started.")
-    except Exception as e:
-        messagebox.showerror("Error", f"Recognition could not start.\n{e}")
+        run_project_command("recognitionStep2.py", background=True)
+        messagebox.showinfo("Baslatildi", "Yuz tanima ve duygu analizi baslatildi.")
+    except Exception as exc:
+        messagebox.showerror("Hata", f"Canli tanima baslatilamadi.\n{exc}")
+
 
 def delete_user_by_name(name):
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor(buffered=True)
         cursor.execute("SELECT id FROM employees WHERE name = %s", (name,))
-        emp_ids = cursor.fetchall()
-        if not emp_ids:
-            messagebox.showinfo("Not Found", f"{name} not found in database.")
+        employee_ids = cursor.fetchall()
+        if not employee_ids:
+            messagebox.showinfo("Bulunamadi", f"{name} veritabaninda bulunamadi.")
+            cursor.close()
             conn.close()
             return
 
-        for (emp_id,) in emp_ids:
-            cursor.execute("DELETE FROM attendance WHERE employee_id = %s", (emp_id,))
-            cursor.execute("DELETE FROM faces WHERE employee_id = %s", (emp_id,))
+        for (employee_id,) in employee_ids:
+            cursor.execute("DELETE FROM attendance WHERE employee_id = %s", (employee_id,))
+            cursor.execute("DELETE FROM faces WHERE employee_id = %s", (employee_id,))
         cursor.execute("DELETE FROM employees WHERE name = %s", (name,))
         conn.commit()
+        cursor.close()
         conn.close()
 
-        # Foto klasörünü sil
-        user_folder = os.path.join(FACES_DIR, name)
-        if os.path.exists(user_folder):
+        user_folder = FACES_DIR / name
+        if user_folder.exists():
             shutil.rmtree(user_folder)
 
-        # Excel'den ilgili satırları da sil
-        if os.path.exists(EXCEL_PATH):
-            try:
-                wb = openpyxl.load_workbook(EXCEL_PATH)
-                sheet = wb.active
-                rows_to_delete = []
-                for row in range(2, sheet.max_row + 1):
-                    cell_value = sheet.cell(row=row, column=1).value
-                    if cell_value == name:
-                        rows_to_delete.append(row)
-                for index, row in enumerate(rows_to_delete):
-                    sheet.delete_rows(row - index)
-                wb.save(EXCEL_PATH)
-            except Exception as e:
-                print(f"⚠️ Excel temizleme hatası: {e}")
+        excel_path = get_active_excel_path()
+        if excel_path.exists():
+            workbook = openpyxl.load_workbook(excel_path)
+            sheet = workbook.active
+            rows_to_delete = []
+            for row_index in range(2, sheet.max_row + 1):
+                if sheet.cell(row=row_index, column=1).value == name:
+                    rows_to_delete.append(row_index)
+            for offset, row_index in enumerate(rows_to_delete):
+                sheet.delete_rows(row_index - offset)
+            workbook.save(excel_path)
 
-        messagebox.showinfo("Deleted", f"All records for {name} deleted.")
+        messagebox.showinfo("Silindi", f"{name} icin tum kayitlar silindi.")
         refresh_user_list()
-
-    except Exception as e:
-        messagebox.showerror("Error", f"Error deleting user.\n{e}")
+    except Exception as exc:
+        messagebox.showerror("Hata", f"Kullanici silinemedi.\n{exc}")
 
 
 def export_to_excel():
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT e.name, a.timestamp
+        cursor.execute(
+            """
+            SELECT e.name, a.timestamp, a.emotion_label, a.emotion_score
             FROM attendance a
             JOIN employees e ON a.employee_id = e.id
             ORDER BY a.timestamp DESC
-        """)
+            """
+        )
         records = cursor.fetchall()
+        cursor.close()
         conn.close()
 
-        filepath = filedialog.asksaveasfilename(defaultextension=".xlsx", filetypes=[("Excel files", "*.xlsx")])
+        filepath = filedialog.asksaveasfilename(
+            defaultextension=".xlsx",
+            filetypes=[("Excel files", "*.xlsx")],
+        )
         if not filepath:
             return
 
-        wb = openpyxl.Workbook()
-        sheet = wb.active
-        sheet.append(["Name", "Timestamp"])
-        for name, ts in records:
-            sheet.append([name, ts.strftime('%Y-%m-%d %H:%M:%S')])
-        wb.save(filepath)
-        messagebox.showinfo("Exported", f"Attendance exported to {filepath}")
-    except Exception as e:
-        messagebox.showerror("Error", f"Export failed.\n{e}")
+        workbook = openpyxl.Workbook()
+        sheet = workbook.active
+        sheet.append(["Name", "Timestamp", "Emotion", "Emotion Score"])
+        for name, timestamp, emotion_label, emotion_score in records:
+            sheet.append(
+                [
+                    name,
+                    timestamp.strftime("%Y-%m-%d %H:%M:%S"),
+                    emotion_label or "-",
+                    f"{(emotion_score or 0) * 100:.1f}%",
+                ]
+            )
+        workbook.save(filepath)
+        messagebox.showinfo("Aktarildi", f"Yoklama verisi aktarildi: {filepath}")
+    except Exception as exc:
+        messagebox.showerror("Hata", f"Excel aktarimi basarisiz.\n{exc}")
+
 
 def show_attendance(name):
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor(buffered=True)
         cursor.execute("SELECT id FROM employees WHERE name = %s", (name,))
         ids = [row[0] for row in cursor.fetchall()]
         if not ids:
-            messagebox.showinfo("Not Found", f"{name} not found.")
+            cursor.close()
+            conn.close()
+            messagebox.showinfo("Bulunamadi", f"{name} bulunamadi.")
             return
+
         attendance_records = []
-        for emp_id in ids:
-            cursor.execute("""
-                SELECT timestamp FROM attendance
+        for employee_id in ids:
+            cursor.execute(
+                """
+                SELECT timestamp, emotion_label, emotion_score
+                FROM attendance
                 WHERE employee_id = %s
                 ORDER BY timestamp DESC
-            """, (emp_id,))
+                """,
+                (employee_id,),
+            )
             attendance_records.extend(cursor.fetchall())
+
+        attendance_records = sorted(attendance_records, key=lambda row: row[0], reverse=True)
+
+        cursor.close()
         conn.close()
 
         win = tk.Toplevel(root)
         win.title(f"{name} - Attendance History")
-        win.geometry("400x400")
+        win.geometry("520x420")
         tk.Label(win, text=f"{name} - Attendance History", font=("Arial", 12, "bold")).pack(pady=5)
-        listbox = tk.Listbox(win, width=50, height=15)
+        listbox = tk.Listbox(win, width=70, height=16)
         listbox.pack(padx=10, pady=5)
         if attendance_records:
-            for record in sorted(attendance_records, reverse=True):
-                listbox.insert(tk.END, record[0].strftime('%Y-%m-%d %H:%M:%S'))
+            for timestamp, emotion_label, emotion_score in attendance_records:
+                score_text = f"{(emotion_score or 0) * 100:.1f}%"
+                listbox.insert(
+                    tk.END,
+                    f"{timestamp.strftime('%Y-%m-%d %H:%M:%S')} | {emotion_label or '-'} | {score_text}",
+                )
         else:
-            listbox.insert(tk.END, "No attendance found.")
+            listbox.insert(tk.END, "Attendance kaydi bulunamadi.")
 
         def filter_by_date():
             top = tk.Toplevel(win)
-            top.title("Filter by Date")
+            top.title("Tarihe Gore Filtrele")
             top.geometry("300x150")
 
-            tk.Label(top, text="Select Date:").pack(pady=5)
-            cal = DateEntry(top, width=12, background='darkblue', foreground='white', borderwidth=2, year=datetime.now().year)
-            cal.pack(pady=5)
+            tk.Label(top, text="Tarih secin:").pack(pady=5)
+            calendar = DateEntry(
+                top,
+                width=12,
+                background="darkblue",
+                foreground="white",
+                borderwidth=2,
+                year=datetime.now().year,
+            )
+            calendar.pack(pady=5)
 
             def apply_filter():
-                date_str = cal.get_date().strftime('%Y-%m-%d')
-                filtered = [ts for ts in attendance_records if ts[0].strftime('%Y-%m-%d') == date_str]
+                selected_date = calendar.get_date().strftime("%Y-%m-%d")
+                filtered = [
+                    row for row in attendance_records if row[0].strftime("%Y-%m-%d") == selected_date
+                ]
                 listbox.delete(0, tk.END)
-                for ts in filtered:
-                    listbox.insert(tk.END, ts[0].strftime('%Y-%m-%d %H:%M:%S'))
+                for timestamp, emotion_label, emotion_score in filtered:
+                    listbox.insert(
+                        tk.END,
+                        f"{timestamp.strftime('%Y-%m-%d %H:%M:%S')} | {emotion_label or '-'} | {(emotion_score or 0) * 100:.1f}%",
+                    )
 
-            tk.Button(top, text="Apply Filter", command=apply_filter).pack(pady=5)
+            tk.Button(top, text="Filtreyi Uygula", command=apply_filter).pack(pady=5)
 
-        tk.Button(win, text="📅 Filter by Date", command=filter_by_date).pack(pady=5)
+        tk.Button(win, text="Tarihe Gore Filtrele", command=filter_by_date).pack(pady=5)
+    except Exception as exc:
+        messagebox.showerror("Hata", f"Attendance gecmisi yuklenemedi.\n{exc}")
 
-    except Exception as e:
-        messagebox.showerror("Error", f"Error loading attendance.\n{e}")
 
 def exit_app():
     root.destroy()
+
 
 def refresh_user_list():
     for widget in user_frame.winfo_children():
         widget.destroy()
     try:
-        conn = mysql.connector.connect(**DB_CONFIG)
+        conn = get_connection()
         cursor = conn.cursor(buffered=True)
         cursor.execute("SELECT DISTINCT name FROM employees ORDER BY name")
         users = cursor.fetchall()
         cursor.execute("SELECT COUNT(DISTINCT name) FROM employees")
         total = cursor.fetchone()[0]
+        cursor.close()
         conn.close()
-        total_users_label.config(text=f"👥 Total Registered Users: {total}")
-        for name_tuple in users:
-            name = name_tuple[0]
+
+        total_users_label.config(text=f"Toplam Kayitli Kullanici: {total}")
+        for (name,) in users:
             row = tk.Frame(user_frame, bg="#ffffff")
             row.pack(fill="x", pady=2, padx=10)
-            tk.Label(row, text=name, width=20, anchor="w").pack(side="left")
-            tk.Button(row, text="History", bg="blue", fg="white", command=lambda n=name: show_attendance(n)).pack(side="right", padx=2)
-            tk.Button(row, text="Delete", bg="red", fg="white", command=lambda n=name: delete_user_by_name(n)).pack(side="right", padx=2)
-    except Exception as e:
-        messagebox.showerror("Database Error", f"Could not load users.\n{e}")
+            tk.Label(row, text=name, width=22, anchor="w").pack(side="left")
+            tk.Button(
+                row,
+                text="Gecmis",
+                bg="#1d4ed8",
+                fg="white",
+                command=lambda n=name: show_attendance(n),
+            ).pack(side="right", padx=2)
+            tk.Button(
+                row,
+                text="Sil",
+                bg="#dc2626",
+                fg="white",
+                command=lambda n=name: delete_user_by_name(n),
+            ).pack(side="right", padx=2)
+    except Exception as exc:
+        messagebox.showerror("Veritabani Hatasi", f"Kullanicilar yuklenemedi.\n{exc}")
+
 
 def auto_refresh():
     refresh_user_list()
     root.after(5000, auto_refresh)
 
-# UI Butonları
-tk.Button(root, text="👤 Add New Person", command=add_person, width=30).pack(pady=5)
-tk.Button(root, text="💾 Save System", command=save_and_train, width=30).pack(pady=5)
-tk.Button(root, text="🔍 Start Recognition", command=start_recognition, width=30).pack(pady=5)
-tk.Button(root, text="📤 Export Attendance to Excel", command=export_to_excel, width=30).pack(pady=5)
 
-tk.Label(root, text="📋 Registered Users:", font=("Arial", 12, "bold"), bg="#f0f0f0").pack(pady=10)
+tk.Button(root, text="Yeni Kisi Ekle", command=add_person, width=30).pack(pady=5)
+tk.Button(root, text="Sistemi Kaydet ve Egit", command=save_and_train, width=30).pack(pady=5)
+tk.Button(root, text="Yuz Tanima Baslat", command=start_recognition, width=30).pack(pady=5)
+tk.Button(root, text="Attendance Excel Aktar", command=export_to_excel, width=30).pack(pady=5)
+
+tk.Label(root, text="Kayitli Kullanicilar", font=("Arial", 12, "bold"), bg="#f5f7fa").pack(pady=10)
 user_frame = tk.Frame(root, bg="#ffffff", relief="sunken", bd=1)
 user_frame.pack(fill="both", expand=True, padx=20, pady=5)
 
 refresh_user_list()
 auto_refresh()
 
-tk.Button(root, text="🔚 Exit", command=exit_app, width=30).pack(pady=10)
+tk.Button(root, text="Cikis", command=exit_app, width=30).pack(pady=10)
 root.mainloop()
