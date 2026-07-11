@@ -3,7 +3,6 @@ from __future__ import annotations
 import shutil
 import sys
 import time
-from pathlib import Path
 from typing import List
 
 import cv2
@@ -11,9 +10,10 @@ import openpyxl
 
 from face_attendance.config import EXCEL_PATH, FACES_DIR, HAAR_ORIGINAL_PATH, HAAR_SAFE_PATH, ensure_storage_layout
 from face_attendance.database import person_exists
+from face_attendance.services.camera import open_camera
 
 
-def capture_faces_and_save_excel(person_name: str, count: int = 50) -> List[str]:
+def capture_faces_and_save_excel(person_name: str, count: int = 50, camera_index: int = 0) -> List[str]:
     ensure_storage_layout()
     _prepare_haar()
 
@@ -23,9 +23,7 @@ def capture_faces_and_save_excel(person_name: str, count: int = 50) -> List[str]
     if person_exists(normalized_name):
         raise ValueError(f"'{normalized_name}' zaten veritabaninda kayitli.")
 
-    cam = cv2.VideoCapture(0)
-    if not cam.isOpened():
-        raise RuntimeError("Kamera acilamadi.")
+    cam = open_camera(camera_index)
 
     face_cascade = cv2.CascadeClassifier(str(HAAR_SAFE_PATH))
     if face_cascade.empty():
@@ -37,7 +35,7 @@ def capture_faces_and_save_excel(person_name: str, count: int = 50) -> List[str]
     photo_paths: List[str] = []
     index = 0
 
-    print(f"{normalized_name} icin yuz verisi toplanıyor. ESC ile cikabilirsiniz.")
+    print(f"{normalized_name} icin yuz verisi toplaniyor. Kamera: {camera_index}. ESC ile cikabilirsiniz.")
     try:
         while index < count:
             ok, frame = cam.read()
@@ -96,5 +94,7 @@ def _prepare_haar() -> None:
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        raise SystemExit("Kullanım: python recognition.py <isim>")
-    capture_faces_and_save_excel(sys.argv[1])
+        raise SystemExit("Kullanim: python recognition.py <isim> [kamera_index]")
+
+    selected_camera_index = int(sys.argv[2]) if len(sys.argv) >= 3 else 0
+    capture_faces_and_save_excel(sys.argv[1], camera_index=selected_camera_index)

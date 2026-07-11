@@ -201,7 +201,7 @@
             font-weight: 700;
         }
 
-        input, button {
+        input, select, button {
             width: 100%;
             border-radius: 16px;
             border: 1px solid var(--line);
@@ -209,7 +209,7 @@
             font: inherit;
         }
 
-        input {
+        input, select {
             background: rgba(255, 255, 255, 0.92);
         }
 
@@ -238,6 +238,12 @@
         .stack {
             display: grid;
             gap: 12px;
+        }
+
+        .camera-hint {
+            margin: -4px 0 2px;
+            color: var(--muted);
+            font-size: 0.85rem;
         }
 
         .flash-list {
@@ -344,6 +350,11 @@
                 <h2>Attendance Kayitlari</h2>
                 <div class="toolbar">
                     <form action="/start_recognition" method="post">
+                        <select name="camera_index">
+                            {% for option in camera_options %}
+                                <option value="{{ option.value }}">{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
                         <button type="submit">Canli Tanimayi Baslat</button>
                     </form>
                     <form action="/" method="get">
@@ -425,6 +436,12 @@
                 <div class="stack">
                     <form action="/add_person" method="post" class="stack">
                         <input type="text" name="name" placeholder="Yeni kullanici adi" required>
+                        <select name="camera_index">
+                            {% for option in camera_options %}
+                                <option value="{{ option.value }}">{{ option.label }}</option>
+                            {% endfor %}
+                        </select>
+                        <div class="camera-hint">DroidCam bagliysa genelde Kamera 1 veya Kamera 2 olur.</div>
                         <button type="submit">Yeni Kisi Ekle</button>
                     </form>
                     <form action="/save_to_sql" method="post">

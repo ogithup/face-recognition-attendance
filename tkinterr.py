@@ -4,6 +4,7 @@ import shutil
 import subprocess
 import sys
 import tkinter as tk
+from tkinter import ttk
 from datetime import datetime
 from tkinter import filedialog, messagebox
 
@@ -12,6 +13,7 @@ from tkcalendar import DateEntry
 
 from face_attendance.config import EXCEL_PATH, FACES_DIR, get_active_excel_path
 from face_attendance.database import ensure_database_schema, get_connection, person_exists
+from face_attendance.services.camera import list_camera_options
 
 ensure_database_schema()
 
@@ -20,6 +22,9 @@ root.title("Face Recognition Attendance System")
 root.geometry("700x760")
 root.configure(bg="#f5f7fa")
 
+camera_options = list_camera_options()
+camera_index_map = {option["label"]: option["value"] for option in camera_options}
+
 total_users_label = tk.Label(root, text="", font=("Arial", 10, "bold"), bg="#f5f7fa")
 total_users_label.pack(pady=4)
 
@@ -27,6 +32,12 @@ name_label = tk.Label(root, text="Yeni Kisi Adi:", font=("Arial", 12), bg="#f5f7
 name_label.pack(pady=5)
 name_entry = tk.Entry(root, width=32)
 name_entry.pack(pady=5)
+camera_label = tk.Label(root, text="Kamera Sec:", font=("Arial", 12), bg="#f5f7fa")
+camera_label.pack(pady=5)
+camera_selector = ttk.Combobox(root, values=list(camera_index_map.keys()), state="readonly", width=29)
+camera_selector.pack(pady=5)
+if camera_options:
+    camera_selector.set(camera_options[0]["label"])
 
 
 def run_project_command(*args: str, background: bool = False):
@@ -34,6 +45,11 @@ def run_project_command(*args: str, background: bool = False):
     if background:
         return subprocess.Popen(command)
     return subprocess.run(command, check=True, capture_output=True, text=True)
+
+
+def get_selected_camera_index() -> int:
+    selected_label = camera_selector.get()
+    return camera_index_map.get(selected_label, 0)
 
 
 def add_person():
@@ -45,7 +61,7 @@ def add_person():
         messagebox.showinfo("Kayitli", f"{name} zaten sistemde kayitli.")
         return
     try:
-        run_project_command("recognition.py", name)
+        run_project_command("recognition.py", name, str(get_selected_camera_index()))
         messagebox.showinfo("Basarili", f"{name} icin yuz verisi toplandi.")
         refresh_user_list()
     except subprocess.CalledProcessError as exc:
@@ -65,7 +81,7 @@ def save_and_train():
 
 def start_recognition():
     try:
-        run_project_command("recognitionStep2.py", background=True)
+        run_project_command("recognitionStep2.py", str(get_selected_camera_index()), background=True)
         messagebox.showinfo("Baslatildi", "Yuz tanima ve duygu analizi baslatildi.")
     except Exception as exc:
         messagebox.showerror("Hata", f"Canli tanima baslatilamadi.\n{exc}")

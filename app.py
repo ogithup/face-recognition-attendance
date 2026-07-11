@@ -9,6 +9,7 @@ from flask import Flask, flash, redirect, render_template, request
 
 from face_attendance.config import EXCEL_PATH, FACES_DIR, get_active_excel_path
 from face_attendance.database import ensure_database_schema, get_connection, person_exists
+from face_attendance.services.camera import list_camera_options
 
 app = Flask(__name__)
 app.secret_key = "face_app_secret_key"
@@ -35,6 +36,7 @@ def index():
     employees = []
     attendances = []
     attendance_groups = []
+    camera_options = list_camera_options()
     conn = None
     cursor = None
 
@@ -106,12 +108,14 @@ def index():
         user_count=len(employees),
         attendance_groups=attendance_groups,
         today_attendance_count=len(attendance_groups),
+        camera_options=camera_options,
     )
 
 
 @app.route("/add_person", methods=["POST"])
 def add_person():
     name = (request.form.get("name") or "").strip()
+    camera_index = _parse_camera_index(request.form.get("camera_index"))
     if not name:
         flash("Kullanici adi bos olamaz.", "error")
         return redirect("/")
@@ -121,7 +125,7 @@ def add_person():
         return redirect("/")
 
     try:
-        run_project_command("recognition.py", name)
+        run_project_command("recognition.py", name, str(camera_index))
         flash(f"'{name}' icin yuz verisi toplandi.", "success")
     except subprocess.CalledProcessError as exc:
         detail = (exc.stderr or exc.stdout or str(exc)).strip()
@@ -146,8 +150,9 @@ def save_to_sql():
 
 @app.route("/start_recognition", methods=["POST"])
 def start_recognition():
+    camera_index = _parse_camera_index(request.form.get("camera_index"))
     try:
-        run_project_command("recognitionStep2.py", background=True)
+        run_project_command("recognitionStep2.py", str(camera_index), background=True)
         flash("Yuz tanima ve duygu analizi baslatildi.", "success")
     except Exception as exc:
         flash(f"Canli tanima baslatilamadi: {exc}", "error")
@@ -198,6 +203,13 @@ def delete_user():
         flash(f"Silme islemi basarisiz: {exc}", "error")
 
     return redirect("/")
+
+
+def _parse_camera_index(raw_value) -> int:
+    try:
+        return int(raw_value)
+    except (TypeError, ValueError):
+        return 0
 
 
 if __name__ == "__main__":
